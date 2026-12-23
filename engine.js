@@ -192,7 +192,10 @@
   const overlap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < 140 && (outline(a).some(p => itemDist(b, p[0], p[1]) < 1.5) || outline(b).some(p => itemDist(a, p[0], p[1]) < 1.5));
   // items may not stand on a darkness sensor, nor on a light source (covering a lamp to switch it off is not a move)
   const SRC_R = 16;
-  const blockers = level => [...(level.targets || []).filter(T => T.c === 'x' && !T.strip).map(T => ({ x: T.x, y: T.y, r: (T.r || 24) + 2 })), ...(level.sources || []).map(s => ({ x: s.x, y: s.y, r: SRC_R }))];
+  const darkBar = T => { const [x1, y1, x2, y2] = T.strip, n = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 10)), P = [];
+    for (let k = 0; k <= n; k++) P.push({ x: x1 + (x2 - x1) * k / n, y: y1 + (y2 - y1) * k / n, r: 11 }); return P; };
+  const blockers = level => [...(level.targets || []).filter(T => T.c === 'x' && !T.strip).map(T => ({ x: T.x, y: T.y, r: (T.r || 24) + 2 })),
+    ...(level.targets || []).filter(T => T.c === 'x' && T.strip).flatMap(darkBar), ...(level.sources || []).map(s => ({ x: s.x, y: s.y, r: SRC_R }))];
   const onSensor = (level, o) => blockers(level).some(b => itemDist(o, b.x, b.y) < b.r);
   function bounds(o) {   // circle around everything an item can be hit on (+2 units of margin)
     const pts = [];
@@ -566,8 +569,9 @@
     const tg = [];
     level.targets.forEach((T, i) => {
       if (!T.strip) { tg.push({ ...T, of: i }); return; }
-      const [x1, y1, x2, y2] = T.strip, L_ = Math.hypot(x2 - x1, y2 - y1), r = L_ / STRIP_N / 2;
-      for (let k = 0; k < STRIP_N; k++) { const u = (k + .5) / STRIP_N; tg.push({ ...T, strip: null, x: x1 + (x2 - x1) * u, y: y1 + (y2 - y1) * u, r, of: i }); }
+      // a darkness bar is a thin band watched all along (points every ~12 units); a lit strip has 5 wide points
+      const [x1, y1, x2, y2] = T.strip, L_ = Math.hypot(x2 - x1, y2 - y1), N = T.c === 'x' ? Math.max(2, Math.ceil(L_ / 12)) : STRIP_N, r = T.c === 'x' ? 8 : L_ / STRIP_N / 2;
+      for (let k = 0; k < N; k++) { const u = (k + .5) / N; tg.push({ ...T, strip: null, x: x1 + (x2 - x1) * u, y: y1 + (y2 - y1) * u, r, of: i }); }
     });
     const out = { ...level, targets: tg }; if (stripCache) stripCache.set(level, out); return out;
   }
