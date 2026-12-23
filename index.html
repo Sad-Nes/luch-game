@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Луч"><meta name="theme-color" content="#0b0b0b">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Луч</title>
+<meta name="claude:search" content="Луч — оптическая головоломка: зеркала, линзы и призмы, белый свет распадается на цвета">
+<link href="fonts/fonts.css" rel="stylesheet">
+<style>
+:root{--bg:#0b0b0b;--ink:#e8e6e1;--dim:#7d7a74;--line:#2b2a28;--red:#d3170c;--H:'Oswald',sans-serif;--M:'JetBrains Mono',monospace}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);color:var(--ink);font-family:var(--M);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;opacity:.09;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+.scr{position:fixed;inset:0;display:none;flex-direction:column;align-items:center}
+.scr.on{display:flex}
+.wrap{width:min(100vw,520px);height:100%;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 12px calc(10px + env(safe-area-inset-bottom))}
+.mono{font:400 10px/1.3 var(--M);letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.serif{font-family:'Cormorant Garamond',serif;font-style:italic;text-transform:none;letter-spacing:0}
+button{font:inherit;color:inherit;background:none;border:1px solid var(--line);cursor:pointer}
+/* menu */
+#menu .wrap{overflow-y:auto;touch-action:pan-y}
+.top{display:flex;justify-content:space-between;align-items:center;padding:4px 0 10px;border-bottom:1px solid var(--line)}
+.hero{position:relative;height:250px;margin:14px 0 8px;flex:none}
+.hero canvas{position:absolute;inset:0;width:100%;height:100%}
+.hero h1{position:absolute;left:0;bottom:6px;font:700 96px/.82 var(--H);text-transform:uppercase;letter-spacing:-.02em}
+.hero .sub{position:absolute;right:0;bottom:12px;text-align:right;font-size:22px;color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:14px 0}
+.lv{aspect-ratio:1;display:flex;flex-direction:column;justify-content:space-between;padding:7px;text-align:left;position:relative}
+.lv b{font:700 26px/1 var(--H)}
+.lv span{font-size:8px;letter-spacing:.1em;color:var(--dim);text-transform:uppercase}
+.lv.done{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.lv.done span{color:#555}
+.lv.lock{opacity:.3;pointer-events:none;background:repeating-linear-gradient(135deg,transparent 0 5px,#222 5px 6px)}
+.lv .dot{position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:50%}
+.rules{border-top:1px solid var(--line);padding:12px 0 24px;display:grid;gap:9px}
+.rules div{display:grid;grid-template-columns:28px 1fr;gap:8px;align-items:center;font-size:11px;line-height:1.4;color:#bdbab3}
+.rules i{font-style:normal;color:var(--ink);font:700 15px var(--H);text-align:center}
+/* game */
+.hud{display:flex;justify-content:space-between;align-items:flex-end;padding:2px 0 8px;gap:10px}
+.hud h2{font:700 30px/.9 var(--H);text-transform:uppercase}
+.goals{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}
+.goal{border:1px solid var(--line);padding:4px 6px;font-size:9px;letter-spacing:.08em;display:flex;gap:5px;align-items:center;text-transform:uppercase}
+.goal i{width:8px;height:8px;border-radius:50%;display:block}
+.goal.ok{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+#stage{flex:1;min-height:0;display:flex;justify-content:center;align-items:center;position:relative}
+#cv,#lg{display:block;touch-action:none;position:absolute}
+#lg{outline:1px solid var(--line)}
+.corner{position:absolute;width:14px;height:14px;border-color:var(--red);border-style:solid;pointer-events:none}
+.tray{display:flex;gap:6px;padding-top:8px;overflow-x:auto;scrollbar-width:none}
+.tray::-webkit-scrollbar{display:none}
+.tray .ti{flex:1 0 64px}
+.ti{flex:1;height:66px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;position:relative;touch-action:none}
+.ti canvas{width:44px;height:34px}
+.ti span{font-size:8px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+.ti b{position:absolute;top:4px;right:6px;font:700 13px var(--H)}
+.ti.empty{opacity:.25}
+.ctl{display:flex;gap:6px;padding-top:6px;height:40px}
+.ctl button{flex:1;min-height:34px;font-size:10px;letter-spacing:.1em;text-transform:uppercase}
+.ctl button.rd{border-color:var(--red);color:var(--red)}
+.ctl .dis{opacity:.25;pointer-events:none}
+#win{position:fixed;inset:0;background:rgba(8,8,8,.86);display:none;align-items:center;justify-content:center;z-index:5}
+#win.on{display:flex}
+.card{width:min(86vw,360px);border:1px solid var(--ink);padding:22px 20px;background:var(--bg);position:relative}
+.card h3{font:700 64px/.85 var(--H);text-transform:uppercase;margin:12px 0 4px}
+.card .serif{font-size:22px;color:#cfccc5}
+.card .row{display:flex;gap:6px;margin-top:20px}
+.card button{flex:1;height:44px;font-size:11px;letter-spacing:.12em;text-transform:uppercase}
+/* my levels, developer mode, editor */
+.sec{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding-top:12px;margin-top:4px}
+.lv.new{border-style:dashed;justify-content:center;align-items:center;text-align:center}
+.lv.new b{font-size:34px}
+.lv.mine{border-color:#5a4a2a}
+.dev{margin:6px 0 2px;height:36px;font-size:10px;letter-spacing:.12em;text-transform:uppercase;width:100%}
+.dev.on{border-color:var(--red);color:var(--red)}
+#edit .top input{flex:1;margin-left:12px;background:none;border:0;border-bottom:1px solid var(--line);color:var(--ink);font:700 22px/1.1 var(--H);text-transform:uppercase;padding:2px 0;min-width:0}
+#edit .top input:focus{outline:none;border-color:var(--red)}
+.estat{display:flex;justify-content:space-between;padding:6px 0;gap:8px}
+.estat .ok{color:#7be08e}
+.pal{display:flex;gap:6px;padding-top:8px;overflow-x:auto;touch-action:pan-x;scrollbar-width:none}
+.pal::-webkit-scrollbar{display:none}
+.pal .ti{flex:0 0 64px;height:62px;touch-action:pan-x}
+.ectx{display:flex;flex-wrap:wrap;gap:6px;padding-top:6px;min-height:40px}
+.ectx button{flex:1 1 auto;min-width:38px;height:40px;font-size:10px;letter-spacing:.08em;text-transform:uppercase}
+.ectx button.rd{border-color:var(--red);color:var(--red)}
+.ectx .hintx{flex:2 1 auto;min-height:40px;padding:0 6px;display:flex;align-items:center;justify-content:center;font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);border:1px dashed var(--line)}
+button.pri2{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.off{opacity:.3;pointer-events:none}
+#modal{position:fixed;inset:0;background:rgba(8,8,8,.86);display:none;align-items:center;justify-content:center;z-index:6}
+#modal.on{display:flex}
+#modal .card{max-height:86vh;overflow-y:auto;touch-action:pan-y}
+#modal h3{font-size:44px}
+.trow{display:grid;grid-template-columns:44px 1fr 36px 30px 36px;gap:6px;align-items:center;padding:4px 0;border-bottom:1px solid #222}
+.trow canvas{width:44px;height:34px}
+.trow span{font-size:10px;letter-spacing:.1em;text-transform:uppercase}
+.trow b{font:700 18px var(--H);text-align:center}
+.trow button{height:32px;font:700 16px var(--H)}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;font-size:10px;letter-spacing:.12em;text-transform:uppercase;z-index:8;display:none}
+.card button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.card .red{position:absolute;right:-1px;top:-1px;width:44px;height:44px;background:var(--red)}
+</style>
+</head>
+<body>
+<section id="menu" class="scr on"><div class="wrap">
+  <div class="top"><span class="mono">оптика / протокол 02</span><span class="mono" id="prog">0 / 12</span></div>
+  <div class="hero"><canvas id="heroLg"></canvas><canvas id="heroCv"></canvas><h1>Луч</h1><div class="sub serif">свет, зеркала<br>и призмы</div></div>
+  <div style="display:flex;justify-content:space-between"><span class="mono">выбери опыт ↓</span><button class="mono" id="tomy" style="border:0;color:var(--ink)">конструктор ↓</button></div>
+  <div class="grid" id="grid"></div>
+  <div class="sec"><span class="mono">мои уровни</span><span class="mono" id="myn">0</span></div>
+  <div class="grid" id="mygrid"></div>
+  <button class="dev" id="devbtn">режим разработчика · выкл</button>
+  <div style="display:flex;gap:6px"><button class="dev" id="qbtn">качество света · ×1</button><button class="dev" id="standbtn">стенд: лучи и fps</button></div>
+  <div class="rules">
+    <div><i>╱</i>Зеркало отражает свет, но его поверхность чуть шероховата: после каждого отражения луч расходится и тускнеет.</div>
+    <div><i>( )</i>Собирающая линза сводит лучи в точку фокуса — за ней свет снова расходится. У края линзы видна радужная кайма.</div>
+    <div><i>) (</i>Рассеивающая линза раскрывает луч веером: свет покрывает больше места, но становится слабее.</div>
+    <div><i>△</i>Призма из тяжёлого стекла: синий преломляется сильнее красного, и белый свет раскладывается в спектр. Часть света отражается от граней.</div>
+    <div><i>≈</i>Вода преломляет слабее стекла и почти не разлагает цвета. Рябь на поверхности дробит луч, в глубине красный гаснет первым, а из-под воды свет под пологим углом не выходит — он отражается обратно.</div>
+    <div><i>▭</i>Цветной фильтр пропускает только свой цвет. Делитель — полупрозрачное зеркало: половину света отражает, половину пропускает, а два луча может свести в один.</div>
+    <div><i>◯</i>Портал: свет, вошедший в оранжевый, выходит из синего, и наоборот (пары A↔B, C↔D) в той же точке. Направление поворачивается ровно на угол между порталами: у параллельных порталов не меняется. Яркая метка на краю показывает, какой конец какому соответствует. Портал без пары поглощает свет.</div>
+    <div><i>✺</i>Источники бывают разные: луч, тонкий лазер, фонарь с широким конусом и лампа, которая светит во все стороны. Свет фонаря и лампы расходится — его нужно собрать.</div>
+    <div><i>●</i>Приёмник — цель, которая не пропускает свет насквозь: луч в ней останавливается. Засчитывается только свет, вошедший через открытую сторону (цветная дуга со стрелкой): со всех сторон, с одной стороны, в четверть или только через узкую щель.</div>
+    <div><i>◉</i>Собиратель — забирает весь свет, который в него попал, с любой стороны, и выпускает его одним узким прямым лучом из красного выхода. Цвет сохраняется: красный и синий, попав внутрь вместе, выйдут пурпурным.</div>
+    <div><i>●</i>Шар-заслонка — круглая непрозрачная заслонка: гасит свет с любой стороны, поворачивать её не нужно. Стеклянный шар — круглая призма из того же стекла: луч через центр проходит прямо, луч сбоку сильно отклоняется к центру и разлагается в радугу, а у самого края отражается внутри шара. Шар собирает параллельный пучок в точку прямо за собой.</div>
+    <div><i>▬</i>Заслонка — просто непрозрачная планка: она останавливает свет. Ставь её, чтобы закрыть датчики тьмы от лишних засветов, но не перекрыть нужный луч.</div>
+    <div><i>⊘</i>Поляризатор пропускает свет только вдоль своей оси. Один срезает половину, а два, повёрнутые друг к другу на угол θ, пропускают cos²θ: так яркость можно убавить плавно, до нуля. Матовое стекло превращает луч в мягкое облако.</div>
+    <div><i>◍</i>Цели: «ярко» — маленькая, нужно много света в одной точке; «мягко» — свет должен быть, но не слишком ярким; «полоса» — осветить надо всю её длину.</div>
+    <div><i>◺</i>Прямая призма поворачивает луч на 90° полным внутренним отражением, как в перископе.</div>
+    <div><i>◐</i>Жёлтый = красный + зелёный, пурпурный = красный + синий, голубой = зелёный + синий. Датчик «тьма» должен остаться в тени.</div>
+    <div><i>◎</i>Цель меряет свет, который до неё дошёл. Шкала вокруг показывает, сколько света хватает. «Фокус» — почти весь свет должен попасть в круг.</div>
+    <div><i>↻</i>Перетащи предмет из лотка на поле. Тяни предмет, чтобы двигать, красную точку — чтобы вращать.</div>
+  </div>
+</div></section>
+
+<section id="game" class="scr"><div class="wrap">
+  <div class="top"><button id="back" style="border:0" class="mono">← опыты</button><span class="mono" id="lvno">опыт 01</span></div>
+  <div class="hud" id="hud"><h2 id="lvname">—</h2><div class="goals" id="goals"></div></div>
+  <div id="stage"><canvas id="lg"></canvas><canvas id="cv"></canvas></div>
+  <div class="tray" id="tray"></div>
+  <div class="ctl">
+    <button id="rl">↺ 5°</button><button id="rl1">−1°</button><button id="rr1">+1°</button><button id="rr">↻ 5°</button><button id="del" class="rd">убрать</button>
+  </div>
+  <div class="ctl"><button id="reset">сброс</button><button id="hint">подсказка</button></div>
+  <div class="ctl" id="standbar" style="display:none;flex-wrap:wrap;height:auto"><button data-q=".5">×½</button><button data-q="1">×1</button><button data-q="2">×2</button><button data-q="4">×4</button><button data-q="8">×8</button><button data-q="10">×10</button><button data-q="15">×15</button><button data-q="20">×20</button><button id="spin">вращать</button></div>
+</div></section>
+
+<section id="edit" class="scr"><div class="wrap">
+  <div class="top"><button id="eback" style="border:0" class="mono">← меню</button><input id="ename" maxlength="24" value="мой уровень"></div>
+  <div class="estat"><span class="mono" id="einfo">—</span><span class="mono" id="echeck">не проверен</span></div>
+  <div id="estage" style="flex:1;min-height:0;display:flex"></div>
+  <div class="pal" id="pal"></div>
+  <div class="ectx" id="ectx"></div>
+  <div class="ctl"><button id="enew">заново</button><button id="etray">лоток игрока</button><button id="egrid">сетка 5</button><button id="etest">проверить ▶</button><button id="esave" class="off">сохранить</button></div>
+</div></section>
+
+<div id="modal"><div class="card" id="mcard"></div></div>
+<div id="toast"></div>
+
+<div id="win"><div class="card"><div class="red"></div><div class="mono" id="wno">опыт 01 — завершён</div><h3>Есть<br>свет</h3><div class="serif" id="wtxt">луч достиг цели</div>
+<div class="row"><button id="wmenu">опыты</button><button id="wnext" class="pri">дальше →</button></div></div></div>
+
+<script src="engine.js"></script>
+<script src="light.js"></script>
+<script src="levels.js"></script>
+<script>
+const O = Optics, LV = window.LEVELS, $ = s => document.querySelector(s);
+const CN = { w: 'белый', r: 'красный', g: 'зелёный', b: 'синий', any: 'любой', y: 'жёлтый', m: 'пурпурный', cy: 'голубой', pk: 'розовый', lb: 'светло-синий', lg: 'светло-зелёный', x: 'тьма' };
+const MIXB = { y: ['r', 'g'], m: ['r', 'b'], cy: ['g', 'b'] };
+const TINTB = { pk: ['w', 'r'], lb: ['w', 'b'], lg: ['w', 'g'] };   // pale colours: white + one colour
+const TN = { gth: 'собиратель', scr: 'заслонка', ball: 'шар-заслонка', sph: 'стеклянный шар', pol: 'поляризатор', frost: 'матовое стекло', pa: 'портал A', pb: 'портал B', qa: 'портал C', qb: 'портал D', mirror: 'зеркало', cx: 'собир. линза', cc: 'рассеив. линза', prism: 'призма', rprism: 'прямая призма', split: 'делитель', fr: 'фильтр R', fg: 'фильтр G', fb: 'фильтр B' };
+const DEF_A = { gth: 0, scr: 90, ball: 0, sph: 0, pol: 0, frost: 90, pa: 90, pb: 90, qa: 90, qb: 90, mirror: 45, cx: 90, cc: 90, prism: 0, rprism: 0, split: 135, fr: 90, fg: 90, fb: 90 };
+const PERIOD = { gth: 360, scr: 180, ball: 360, sph: 360, pol: 180, frost: 180, pa: 360, pb: 360, qa: 360, qb: 360, mirror: 180, cx: 180, cc: 180, prism: 120, rprism: 360, split: 180, fr: 180, fg: 180, fb: 180 };
+const COL = { ...O.COL, any: '#e8e6e1' };
+let save = { done: [] }; try { save = JSON.parse(localStorage.getItem('luch')) || save; } catch (e) {}
+const store = () => { try { localStorage.setItem('luch', JSON.stringify(save)); } catch (e) {} };
+let mode = 'play', li = 0, L = null, items = [], sel = null, drag = null, hint = false, res = null, won = false, winT = 0;
+
+/* ---------- drawing: light (WebGL HDR) underneath, objects and UI (canvas 2D) on top ---------- */
+const cv = $('#cv'), cx = cv.getContext('2d'), lg = $('#lg');
+let light = LightRenderer(lg, O.W, O.H);
+lg.addEventListener('webglcontextlost', e => e.preventDefault());
+lg.addEventListener('webglcontextrestored', () => { light = LightRenderer(lg, O.W, O.H); lightDirty = true; ovDirty = true; });
+cv.addEventListener('contextrestored', () => { ovDirty = true; });
+let scale = 1, lightDirty = true, ovDirty = true, lastOv = 0;
+function fit() {
+  const st = $('#stage'), w = st.clientWidth, h = st.clientHeight;
+  const s = Math.min(w / O.W, h / O.H), dpr = Math.min(devicePixelRatio || 1, 2.5);
+  // the light buffer is soft by nature: ×2 is enough even on ×3 screens (≈45% fewer pixels for the GPU to fill)
+  for (const [c, k] of [[cv, dpr], [lg, Math.min(dpr, 2)]]) { c.style.width = O.W * s + 'px'; c.style.height = O.H * s + 'px'; c.width = Math.round(O.W * s * k); c.height = Math.round(O.H * s * k); }
+  scale = s * dpr; lightDirty = true; ovDirty = true;
+  draw();
+}
+function drawWall(g, w) {
+  g.save(); g.lineCap = 'square';
+  g.strokeStyle = '#1a1918'; g.lineWidth = 16; g.beginPath(); g.moveTo(w[0], w[1]); g.lineTo(w[2], w[3]); g.stroke();
+  const len = Math.hypot(w[2] - w[0], w[3] - w[1]), ux = (w[2] - w[0]) / len, uy = (w[3] - w[1]) / len, nx = -uy * 7, ny = ux * 7;
+  g.strokeStyle = '#36342f'; g.lineWidth = 1; g.beginPath();
+  for (let d = 0; d < len; d += 7) { const x = w[0] + ux * d, y = w[1] + uy * d; g.moveTo(x - nx, y - ny); g.lineTo(x + nx + ux * 7, y + ny + uy * 7); }
+  g.stroke();
+  g.strokeStyle = '#4a4844'; g.beginPath();
+  g.moveTo(w[0] - nx * 1.1, w[1] - ny * 1.1); g.lineTo(w[2] - nx * 1.1, w[3] - ny * 1.1);
+  g.moveTo(w[0] + nx * 1.1, w[1] + ny * 1.1); g.lineTo(w[2] + nx * 1.1, w[3] + ny * 1.1); g.stroke();
+  g.restore();
+}
+// arcs of a lens as quadratic curves through the arc's middle point
+const ctrl = (A, B, M) => [2 * M[0] - (A[0] + B[0]) / 2, 2 * M[1] - (A[1] + B[1]) / 2];
+function glassPath(g, o) {
+  g.beginPath();
+  const P = O.polyPts(o); if (P) { g.moveTo(...P[0]); for (let i = 1; i < P.length; i++) g.lineTo(...P[i]); g.closePath(); return; }
+  const s = O.lensShape(o);
+  g.moveTo(...s.A); g.quadraticCurveTo(...ctrl(s.A, s.B, s.M1), ...s.B); g.lineTo(...s.C); g.quadraticCurveTo(...ctrl(s.C, s.D, s.M2), ...s.D); g.closePath();
+}
+function drawItem(g, o, ghost) {
+  g.save(); g.globalAlpha = ghost ? .4 : 1;
+  const ink = ghost ? '#d3170c' : '#e8e6e1';
+  if (o.t === 'water') { drawWater(g, o); g.restore(); return; }
+  if (O.isPortal(o.t)) { drawPortal(g, o, ghost, ink); g.restore(); return; }
+  if (o.t === 'ball') {   // opaque ball: the polarizer's round body, but solid black with red hatching
+    const R = O.BALL_R; g.translate(o.x, o.y);
+    g.fillStyle = ghost ? 'rgba(211,23,12,.25)' : '#0b0b0b'; g.beginPath(); g.arc(0, 0, R, 0, 7); g.fill();
+    g.save(); g.beginPath(); g.arc(0, 0, R - 2, 0, 7); g.clip();
+    g.strokeStyle = ghost ? ink : 'rgba(211,23,12,.75)'; g.lineWidth = 1.1; g.beginPath(); for (let k = -2 * R; k < 2 * R; k += 7) { g.moveTo(k, R); g.lineTo(k + R * 1.4, -R); } g.stroke();
+    g.restore();
+    g.strokeStyle = ghost ? ink : '#d3170c'; g.lineWidth = 1.6; g.beginPath(); g.arc(0, 0, R, 0, 7); g.stroke();
+    g.restore(); return;
+  }
+  if (o.t === 'sph') {   // glass sphere: clear disc, a bright rim and a highlight, like the prisms
+    const R = O.SPH_R; g.translate(o.x, o.y);
+    const gr = g.createRadialGradient(-R * .35, -R * .35, 2, 0, 0, R);
+    gr.addColorStop(0, ghost ? 'rgba(211,23,12,.25)' : 'rgba(235,240,250,.30)'); gr.addColorStop(1, ghost ? 'rgba(211,23,12,.08)' : 'rgba(180,195,215,.08)');
+    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, R, 0, 7); g.fill();
+    g.strokeStyle = ghost ? ink : 'rgba(232,230,225,.85)'; g.lineWidth = 1.4; g.beginPath(); g.arc(0, 0, R, 0, 7); g.stroke();
+    g.strokeStyle = ghost ? ink : 'rgba(255,255,255,.55)'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, R - 5, Math.PI * 1.08, Math.PI * 1.42); g.stroke();
+    g.fillStyle = ghost ? ink : 'rgba(255,255,255,.8)'; g.beginPath(); g.arc(-R * .42, -R * .42, 2.2, 0, 7); g.fill();
+    g.restore(); return;
+  }
+  if (o.t === 'pol') {   // round grey sheet; the lines show its axis
+    const R = O.POL_R; g.translate(o.x, o.y);
+    g.fillStyle = ghost ? 'rgba(211,23,12,.12)' : 'rgba(150,150,160,.22)'; g.beginPath(); g.arc(0, 0, R, 0, 7); g.fill();
+    g.strokeStyle = ghost ? ink : 'rgba(232,230,225,.85)'; g.lineWidth = 1.5; g.beginPath(); g.arc(0, 0, R, 0, 7); g.stroke();
+    g.save(); g.beginPath(); g.arc(0, 0, R - 2, 0, 7); g.clip(); g.rotate(o.a * Math.PI / 180);
+    g.strokeStyle = ghost ? ink : 'rgba(232,230,225,.5)'; g.lineWidth = 1; for (let k = -20; k <= 20; k += 5) { g.beginPath(); g.moveTo(-R, k); g.lineTo(R, k); g.stroke(); }
+    g.restore(); g.rotate(o.a * Math.PI / 180);
+    g.fillStyle = ghost ? ink : '#e8e6e1'; g.beginPath(); g.moveTo(R + 7, 0); g.lineTo(R + 1, -4); g.lineTo(R + 1, 4); g.fill(); g.beginPath(); g.moveTo(-R - 7, 0); g.lineTo(-R - 1, -4); g.lineTo(-R - 1, 4); g.fill();
+    g.restore(); return;
+  }
+  if (o.t === 'gth') {   // gatherer: a dark round body with rings that pull inward; the red slit is the exit
+    const R = O.GATHER_R; g.translate(o.x, o.y); g.rotate(o.a * Math.PI / 180);
+    g.fillStyle = ghost ? 'rgba(211,23,12,.12)' : '#0d0d0f'; g.beginPath(); g.arc(0, 0, R, 0, 7); g.fill();
+    g.strokeStyle = ghost ? ink : 'rgba(232,230,225,.9)'; g.lineWidth = 1.6; g.beginPath(); g.arc(0, 0, R, 0, 7); g.stroke();
+    g.strokeStyle = ghost ? ink : 'rgba(232,230,225,.35)'; g.lineWidth = 1;
+    for (const r of [15, 9]) { g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); }
+    g.fillStyle = ghost ? ink : '#e8e6e1'; g.beginPath(); g.arc(0, 0, 3, 0, 7); g.fill();
+    g.fillStyle = '#d3170c'; g.fillRect(R - 4, -9, 6, 18);                 // the exit
+    g.beginPath(); g.moveTo(R + 12, 0); g.lineTo(R + 5, -5); g.lineTo(R + 5, 5); g.fill();
+    g.restore(); return;
+  }
+  if (o.t === 'scr') {   // a screen: a thick black bar with red hatching, it stops all light
+    g.translate(o.x, o.y); g.rotate(o.a * Math.PI / 180);
+    g.fillStyle = ghost ? 'rgba(211,23,12,.25)' : '#0b0b0b'; g.fillRect(-35, -5, 70, 10);
+    g.strokeStyle = ghost ? ink : '#d3170c'; g.lineWidth = 1.2; g.strokeRect(-35, -5, 70, 10);
+    g.beginPath(); for (let k = -32; k < 35; k += 7) { g.moveTo(k, 5); g.lineTo(k + 5, -5); } g.stroke();
+    g.restore(); return;
+  }
+  if (o.t === 'frost') {   // milky plate
+    g.translate(o.x, o.y); g.rotate(o.a * Math.PI / 180);
+    g.fillStyle = ghost ? 'rgba(211,23,12,.2)' : 'rgba(225,230,235,.28)'; g.fillRect(-35, -5, 70, 10);
+    g.strokeStyle = ghost ? ink : 'rgba(232,230,225,.8)'; g.lineWidth = 1; g.strokeRect(-35, -5, 70, 10);
+    g.fillStyle = ghost ? ink : 'rgba(255,255,255,.7)'; for (let k = 0; k < 26; k++) { const h1 = Math.sin(k * 91.7) * 43758.5; const fx = (h1 - Math.floor(h1)) * 66 - 33, h2 = Math.sin(k * 17.3) * 9131.7, fy = (h2 - Math.floor(h2)) * 8 - 4; g.fillRect(fx, fy, 1.2, 1.2); }
+    g.restore(); return;
+  }
+  if (O.isFilter(o.t)) {   // coloured glass plate
+    const c = COL[o.t[1]]; g.translate(o.x, o.y); g.rotate(o.a * Math.PI / 180);
+    g.fillStyle = ghost ? 'rgba(211,23,12,.2)' : c; g.globalAlpha = ghost ? .4 : .42; g.fillRect(-35, -4, 70, 8);
+    g.globalAlpha = ghost ? .4 : 1; g.strokeStyle = ghost ? ink : c; g.lineWidth = 1.2; g.strokeRect(-35, -4, 70, 8);
+    g.fillStyle = ghost ? ink : c; for (let x = -30; x <= 30; x += 10) g.fillRect(x - .5, -4, 1, 8);
+    g.restore(); return;
+  }
+  if (o.t === 'split') {   // half-silvered plate: thin glass with a dotted metal film
+    g.translate(o.x, o.y); g.rotate(o.a * Math.PI / 180);
+    g.fillStyle = ghost ? 'rgba(211,23,12,.15)' : 'rgba(190,215,255,.12)'; g.fillRect(-45, -3, 90, 6);
+    g.strokeStyle = ghost ? ink : 'rgba(232,230,225,.55)'; g.lineWidth = 1; g.strokeRect(-45, -3, 90, 6);
+    g.fillStyle = ghost ? ink : '#e8e6e1'; for (let x = -43; x < 45; x += 4) g.fillRect(x, -.8, 2, 1.6);
+    g.restore(); return;
+  }
+  if (o.t === 'mirror') {
+    g.translate(o.x, o.y); g.rotate(o.a * Math.PI / 180);
+    g.fillStyle = '#1e1d1b'; g.fillRect(-45, 1.5, 90, 7);
+    g.strokeStyle = '#4d4a45'; g.lineWidth = 1; g.beginPath();
+    for (let x = -44; x < 45; x += 5) { g.moveTo(x, 2); g.lineTo(x + 5, 8); } g.stroke();
+    const gr = g.createLinearGradient(-45, 0, 45, 0);
+    gr.addColorStop(0, ghost ? ink : '#8d8b86'); gr.addColorStop(.35, ghost ? ink : '#ffffff'); gr.addColorStop(.6, ghost ? ink : '#bfbcb5'); gr.addColorStop(1, ghost ? ink : '#77746f');
+    g.strokeStyle = gr; g.lineWidth = 3; g.lineCap = 'butt'; g.beginPath(); g.moveTo(-45, 0); g.lineTo(45, 0); g.stroke();
+    if (o.fixed && !ghost) { g.fillStyle = '#d3170c'; g.fillRect(-3, 2, 6, 6); }
+  } else {
+    glassPath(g, o);
+    g.fillStyle = ghost ? 'rgba(211,23,12,.08)' : 'rgba(190,215,255,.055)'; g.fill();
+    g.strokeStyle = ghost ? ink : 'rgba(232,230,225,.75)'; g.lineWidth = 1.4; g.lineJoin = 'round'; g.stroke();
+    if (!ghost) {   // a cold highlight along one edge, like glass under a lamp
+      g.save(); g.clip(); g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = 5; g.stroke(); g.restore();
+    }
+    if (o.fixed && !ghost) { g.fillStyle = '#d3170c'; g.beginPath(); g.arc(o.x, o.y, 3, 0, 7); g.fill(); }
+    if (o.t === 'rprism' && !ghost) { const P = O.polyPts(o); g.strokeStyle = 'rgba(232,230,225,.5)'; g.lineWidth = 1; const k = 9, a = P[0], b = P[1], c = P[2];   // right-angle mark
+      const ux = (b[0] - a[0]) / 90 * k, uy = (b[1] - a[1]) / 90 * k, vx = (c[0] - a[0]) / 90 * k, vy = (c[1] - a[1]) / 90 * k;
+      g.beginPath(); g.moveTo(a[0] + ux, a[1] + uy); g.lineTo(a[0] + ux + vx, a[1] + uy + vy); g.lineTo(a[0] + vx, a[1] + vy); g.stroke(); }
+  }
+  g.restore();
+}
+// portal colours: the first end of a pair orange, the second blue (C/D: amber and cyan)
+const PCOLS = { pa: '#ff7a14', pb: '#2a8cff', qa: '#ffc23a', qb: '#38e0ff' };
+const PCOL = { p: '#ff7a14', q: '#ffc23a' };
+let animT = 0;
+// glassy oval like the prisms: thin bright rim, tinted glass, a coloured halo and a swirl inside
+function drawPortal(g, o, ghost, ink) {
+  const c = PCOLS[o.t];
+  g.translate(o.x, o.y); g.rotate(o.a * Math.PI / 180);
+  if (!ghost) {
+    g.save(); g.shadowColor = c; g.shadowBlur = 18;
+    const gr = g.createRadialGradient(0, 0, 1, 0, 0, 40); gr.addColorStop(0, 'rgba(0,0,0,.85)'); gr.addColorStop(.55, c + '40'); gr.addColorStop(1, c + 'b0');
+    g.fillStyle = gr; g.beginPath(); g.ellipse(0, 0, 40, 10, 0, 0, 7); g.fill(); g.restore();
+    g.save(); g.beginPath(); g.ellipse(0, 0, 39, 9, 0, 0, 7); g.clip();   // slow swirl inside the opening
+    g.strokeStyle = c; g.lineWidth = 1; g.globalAlpha = .55;
+    for (let k = 0; k < 3; k++) { const ph = animT / 900 + k * 2.1; g.beginPath(); g.ellipse(0, 0, 14 + 9 * k + 3 * Math.sin(ph), 3 + 2 * k, 0, ph, ph + 3.2); g.stroke(); }
+    g.restore();
+  }
+  g.strokeStyle = ghost ? ink : c; g.lineWidth = 2.4; g.beginPath(); g.ellipse(0, 0, 40, 10, 0, 0, 7); g.stroke();
+  g.strokeStyle = ghost ? ink : 'rgba(255,255,255,.75)'; g.lineWidth = .8; g.beginPath(); g.ellipse(0, 0, 40, 10, 0, 0, 7); g.stroke();   // glass edge highlight
+  g.fillStyle = ghost ? ink : '#fff'; g.fillRect(-44, -1.5, 5, 3);
+  g.rotate(-o.a * Math.PI / 180); g.font = '700 10px "JetBrains Mono",monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = ghost ? ink : '#fff'; g.globalAlpha *= .8; g.fillText(TN[o.t].slice(-1), 0, 0);
+}
+// sparks: always a few around the rim; where light comes out, a stream flies out of that face
+// a spark: hot white core in a coloured halo
+function dot(g, x, y, r) { const a = g.globalAlpha; g.globalAlpha = a * .35; g.beginPath(); g.arc(x, y, r * 2.2, 0, 7); g.fill(); g.globalAlpha = a; g.beginPath(); g.arc(x, y, r * .8, 0, 7); g.fill(); g.fillStyle = '#fff'; g.globalAlpha = a * .8; g.beginPath(); g.arc(x, y, r * .35, 0, 7); g.fill(); g.fillStyle = dot.c; }
+const hsh = (a, b) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
+function drawSparks(g, all, flow, t) {
+  g.save(); g.globalCompositeOperation = 'lighter';
+  for (const o of all) {
+    if (!O.isPortal(o.t)) continue;
+    const c = PCOLS[o.t], a = o.a * Math.PI / 180, ux = Math.cos(a), uy = Math.sin(a), nx = -uy, ny = ux;
+    const fl = flow.find(f => f.t === o.t && f.x === o.x && f.y === o.y), F = fl ? fl.f : [0, 0];
+    g.fillStyle = c; dot.c = c;
+    for (let i = 0; i < 14; i++) {   // idle: drifting around the rim
+      const ph = (t / 2600 + hsh(i, 1)) % 1, ang = hsh(i, 2) * 6.283 + t / 1500 * (i % 2 ? 1 : -1);
+      const x = o.x + ux * Math.cos(ang) * 42 + nx * Math.sin(ang) * 11, y = o.y + uy * Math.cos(ang) * 42 + ny * Math.sin(ang) * 11;
+      g.globalAlpha = .8 * Math.sin(ph * Math.PI); dot(g, x, y, 1.6);
+    }
+    for (let sd = 0; sd < 2; sd++) {
+      const w = F[sd]; if (w < .01) continue;
+      const k = sd === 0 ? 1 : -1, n = Math.min(34, 10 + w * 60);
+      for (let i = 0; i < n; i++) {
+        const sp = .6 + hsh(i, 7 + sd), ph = (t / 1100 * sp + hsh(i, 3 + sd)) % 1, u = (hsh(i, 5 + sd) - .5) * 70, sw = (hsh(i, 9) - .5) * 30;
+        const d = ph * (26 + 30 * hsh(i, 11)), x = o.x + ux * (u + sw * ph) + nx * k * (3 + d), y = o.y + uy * (u + sw * ph) + ny * k * (3 + d);
+        g.globalAlpha = Math.min(1, .45 + w * 2) * (1 - ph); dot(g, x, y, 2.4 * (1 - ph * .5));
+      }
+    }
+  }
+  g.restore();
+}
+function drawLinks(g, all) {   // a faint dashed thread between the two portals of a pair
+  for (const a of all.filter(o => o.t === 'pa' || o.t === 'qa')) {
+    const b = all.find(o => o.t === O.PAIR[a.t]); if (!b) continue;
+    g.save(); g.strokeStyle = PCOL[a.t[0]]; g.globalAlpha = .18; g.lineWidth = 1; g.setLineDash([2, 7]);
+    g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); g.restore();
+  }
+}
+function drawWater(g, o) {   // body of water: cold tint, wavy outline where it rippled, thin depth lines
+  const P = o.pts; g.save();
+  g.beginPath(); g.moveTo(...P[0]); for (let i = 1; i < P.length; i++) g.lineTo(...P[i]); g.closePath();
+  const ys = P.map(p => p[1]), gr = g.createLinearGradient(0, Math.min(...ys), 0, Math.max(...ys));
+  gr.addColorStop(0, 'rgba(70,140,210,.16)'); gr.addColorStop(1, 'rgba(20,60,120,.24)');
+  g.fillStyle = gr; g.fill(); g.clip();
+  g.strokeStyle = 'rgba(150,200,255,.10)'; g.lineWidth = 1;
+  const x0 = Math.min(...P.map(p => p[0])), x1 = Math.max(...P.map(p => p[0]));
+  for (let y = Math.min(...ys) + 18; y < Math.max(...ys); y += 22) { g.beginPath(); for (let x = x0; x <= x1; x += 6) g.lineTo(x, y + Math.sin(x * .05 + y) * 2); g.stroke(); }
+  g.restore(); g.save();
+  g.strokeStyle = 'rgba(160,210,255,.6)'; g.lineWidth = 1.3;
+  for (let i = 0; i < P.length; i++) {   // the surface: wavy if the water ripples
+    const a = P[i], b = P[(i + 1) % P.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L;
+    if ((a[0] <= 1 && b[0] <= 1) || (a[0] >= 599 && b[0] >= 599) || (a[1] >= 799 && b[1] >= 799) || (a[1] <= 1 && b[1] <= 1)) continue;   // edges on the frame
+    g.beginPath();
+    for (let d = 0; d <= L; d += 3) { const k = (o.rip ? Math.sin(d * .31) * 2.2 + Math.sin(d * .77 + 1.7) : 0); g.lineTo(a[0] + (b[0] - a[0]) * d / L + nx * k, a[1] + (b[1] - a[1]) * d / L + ny * k); }
+    g.stroke();
+  }
+  g.fillStyle = 'rgba(160,210,255,.55)'; g.font = '400 9px "JetBrains Mono",monospace'; g.textAlign = 'left';
+  const top = Math.min(...ys) < 30;   // a pool in the top corner: caption at its bottom, clear of the level number
+  g.fillText('H₂O · n 1.33' + (o.rip ? ' · РЯБЬ' : ''), x0 + 10, top ? Math.max(...ys) - 10 : Math.min(...ys) + 14);
+  g.restore();
+}
+function drawSource(g, s) {
+  const k = s.k || 'beam', dim = (s.p || 1) < 1;
+  g.save(); g.translate(s.x, s.y);
+  if (k === 'lamp') {   // a bulb: light in all directions
+    g.fillStyle = '#e8e6e1'; g.beginPath(); g.arc(0, 0, 11, 0, 7); g.fill();
+    g.fillStyle = s.c && s.c !== 'w' ? COL[s.c] : '#0b0b0b'; g.beginPath(); g.arc(0, 0, 5, 0, 7); g.fill();
+    g.strokeStyle = '#d3170c'; g.lineWidth = 2; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; g.beginPath(); g.moveTo(Math.cos(a) * 14, Math.sin(a) * 14); g.lineTo(Math.cos(a) * 19, Math.sin(a) * 19); g.stroke(); }
+    g.restore(); return;
+  }
+  g.rotate(s.a * Math.PI / 180);
+  if (k === 'torch') {   // a torch: body and a flared reflector
+    g.fillStyle = '#e8e6e1'; g.fillRect(-24, -9, 26, 18);
+    g.beginPath(); g.moveTo(2, -9); g.lineTo(14, -15); g.lineTo(14, 15); g.lineTo(2, 9); g.fill();
+    g.fillStyle = '#d3170c'; g.fillRect(12, -14, 4, 28);
+    g.fillStyle = '#0b0b0b'; g.fillRect(-18, -4, 12, 8);
+  } else if (k === 'laser') {   // a long slim tube with a small aperture
+    g.fillStyle = '#e8e6e1'; g.fillRect(-30, -8, 44, 16);
+    g.fillStyle = '#0b0b0b'; g.fillRect(-24, -3, 26, 6);
+    g.fillStyle = '#d3170c'; g.fillRect(12, -3, 5, 6);
+  } else {
+    g.fillStyle = '#e8e6e1'; g.fillRect(-22, -15, 36, 30);
+    g.fillStyle = '#0b0b0b'; g.fillRect(-16, -9, 12, 18);
+    g.fillStyle = '#d3170c'; g.fillRect(10, -8, 6, 16);
+  }
+  if (s.c && s.c !== 'w') { g.fillStyle = COL[s.c]; g.fillRect(-14, -5, 8, 10); }
+  if (dim) { g.rotate(-s.a * Math.PI / 180); g.font = '700 9px "JetBrains Mono",monospace'; g.textAlign = 'center'; g.fillStyle = '#e8e6e1'; g.globalAlpha = .7; g.fillText(Math.round((s.p || 1) * 100) + '%', 0, 28); }
+  g.restore();
+}
+const OPEN_N = { 180: '', 90: ' · С ОДНОЙ СТОРОНЫ', 45: ' · ЧЕТВЕРТЬ', 10: ' · ЩЕЛЬ' };
+const pct = v => { const x = v * 100; return (x < 10 ? Math.round(x * 10) / 10 : Math.round(x)) + '%'; };
+const needOf = tg => tg.need || (tg.c === 'any' || tg.c === 'w' || MIXB[tg.c] || TINTB[tg.c] ? O.NEED.any : O.NEED.col);
+const tgTag = tg => (tg.solid ? ' · ПРИЁМНИК' + (OPEN_N[tg.open || 180] ?? '') : '') + (tg.strip ? ' · ПОЛОСА' : tg.max ? ' · МЯГКО ' + pct(needOf(tg)) + '–' + pct(tg.max) : tg.r && tg.r < 20 ? ' · ЯРКО' : '');
+function drawStrip(g, tg, st, ti, t) {   // a long target lit point by point
+  const [x1, y1, x2, y2] = tg.strip, c = COL[tg.c], L_ = Math.hypot(x2 - x1, y2 - y1), a = Math.atan2(y2 - y1, x2 - x1);
+  const parts = (res.parts || []).filter(p => p.of === ti);
+  g.save(); g.translate(x1, y1); g.rotate(a);
+  g.strokeStyle = c; g.lineWidth = 1.2; g.globalAlpha = st.ok ? 1 : .8; if (!st.ok) { g.setLineDash([4, 4]); g.lineDashOffset = -t / 70; }
+  g.strokeRect(0, -9, L_, 18); g.setLineDash([]);
+  parts.forEach((p, k) => { const u0 = k / parts.length * L_, w = L_ / parts.length; g.globalAlpha = p.ok ? .55 : .12 + .3 * Math.min(1, p.level); g.fillStyle = p.ok ? c : '#e8e6e1'; g.fillRect(u0 + 2, -6, w - 4, 12); });
+  g.restore(); g.save();
+  const vert = Math.abs(x2 - x1) < Math.abs(y2 - y1), mx = vert ? Math.min(Math.max((x1 + x2) / 2, 90), O.W - 90) : (x1 + x2) / 2, my = (y1 + y2) / 2, ty = vert ? (Math.min(y1, y2) > 60 ? Math.min(y1, y2) - 14 : Math.max(y1, y2) + 22) : my > O.H - 80 ? my - 22 : my + 26;
+  g.font = '700 11px "JetBrains Mono",monospace'; g.textAlign = 'center'; g.fillStyle = '#e8e6e1'; g.globalAlpha = .9;
+  g.fillText(CN[tg.c].toUpperCase() + ' · ПОЛОСА ' + (st.lit || 0) + '/' + (st.parts || parts.length), mx, ty);
+  g.restore();
+}
+function drawTarget(g, tg, st, t, ti) {
+  const c = COL[tg.c], r = tg.r || 24;
+  if (tg.strip) return drawStrip(g, tg, st, ti, t);
+  if (tg.c === 'x') return drawDark(g, tg, st, t);
+  g.save(); g.translate(tg.x, tg.y);
+  if (MIXB[tg.c] || TINTB[tg.c]) {   // mixed colour: the ring shows its two parts
+    const [a, b] = MIXB[tg.c] || TINTB[tg.c]; g.lineWidth = 3; g.globalAlpha = .9;
+    g.strokeStyle = COL[a]; g.beginPath(); g.arc(0, 0, r - 5, Math.PI / 2, Math.PI * 1.5); g.stroke();
+    g.strokeStyle = COL[b]; g.beginPath(); g.arc(0, 0, r - 5, -Math.PI / 2, Math.PI / 2); g.stroke(); g.globalAlpha = 1;
+  }
+  if (tg.solid) {   // receiver: a solid dark body; the closed part is a thick grey shell, the open side glows in the target colour
+    const op = (tg.open || 180) * Math.PI / 180, oa = (tg.oa || 0) * Math.PI / 180;
+    g.fillStyle = '#0b0b0b'; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill();
+    if (op < Math.PI) { g.strokeStyle = '#4a4844'; g.lineWidth = 5; g.beginPath(); g.arc(0, 0, r - 2, oa + op, oa - op + Math.PI * 2); g.stroke(); }
+    g.strokeStyle = c; g.globalAlpha = st.ok ? 1 : .55 + .3 * Math.sin(t / 160); g.lineWidth = 4;
+    g.beginPath(); g.arc(0, 0, r - 2, oa - Math.min(op, Math.PI), oa + Math.min(op, Math.PI)); g.stroke(); g.globalAlpha = 1;
+    if (op < Math.PI) { g.fillStyle = c; g.beginPath(); const ex = Math.cos(oa), ey = Math.sin(oa); g.moveTo(ex * (r + 4), ey * (r + 4)); g.lineTo(ex * (r + 11) - ey * 4, ey * (r + 11) + ex * 4); g.lineTo(ex * (r + 11) + ey * 4, ey * (r + 11) - ex * 4); g.fill(); }
+    g.fillStyle = st.ok ? c : 'rgba(232,230,225,.4)'; g.beginPath(); g.arc(0, 0, Math.max(3, r * .22), 0, 7); g.fill();
+  }
+  g.strokeStyle = c; g.globalAlpha = st.ok ? 1 : .75; g.lineWidth = 1.5;
+  if (!st.ok) g.setLineDash([4, 5]);
+  g.lineDashOffset = -t / 70;
+  g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); g.setLineDash([]);
+  // meter: how much of the needed light arrives
+  g.globalAlpha = 1; g.lineWidth = 3; g.strokeStyle = st.ok ? c : 'rgba(232,230,225,.55)';
+  g.beginPath(); g.arc(0, 0, r + 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, st.level)); g.stroke();
+  if (tg.sharp) { g.lineWidth = 1; g.strokeStyle = c; g.globalAlpha = .6; g.beginPath(); g.arc(0, 0, 7, 0, 7); g.stroke(); g.globalAlpha = 1; }
+  g.lineWidth = 1.2; g.strokeStyle = c; g.beginPath();
+  for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.moveTo(a * (r + 11), b * (r + 11)); g.lineTo(a * (r + 18), b * (r + 18)); }
+  g.stroke();
+  g.font = '700 11px "JetBrains Mono",monospace'; g.textAlign = 'center'; g.fillStyle = '#e8e6e1'; g.globalAlpha = .9;
+  const ty = tg.y > O.H - 80 ? -r - 26 : r + 32;
+  g.fillText(CN[tg.c].toUpperCase() + (tg.sharp ? ' · ФОКУС' : '') + tgTag(tg), 0, ty);
+  let why = '';
+  if (st.over) why = 'слишком ярко';
+  else if (!st.ok && st.P > .004) why = !st.colOk ? (tg.c === 'w' ? 'свет не белый' : TINTB[tg.c] ? (st.missing === 'w' ? 'нужен белый' : 'мало: ' + CN[TINTB[tg.c][1]]) : MIXB[tg.c] ? (st.missing && st.missing[0] === '-' ? 'лишний ' + CN[st.missing.slice(1)] : 'нужен ' + CN[st.missing]) : 'цвет: ' + CN[st.dom]) : !st.sharpOk ? 'луч размыт' : 'мало света ' + Math.round(st.level * 100) + '%';
+  // how much light arrives now: always on soft targets, on every target in the editor and in own levels (to tune the limits)
+  if (!tg.strip && (tg.max || kind !== 'main') && st.pw !== undefined) why = 'сейчас ' + pct(st.pw) + ' · нужно ' + (tg.max ? pct(needOf(tg)) + '–' + pct(tg.max) : 'от ' + pct(needOf(tg))) + (why && why !== 'слишком ярко' && !why.startsWith('мало') ? ' · ' + why : '');
+  if (why) { g.globalAlpha = .6; g.font = '400 9px "JetBrains Mono",monospace'; g.fillText(why.toUpperCase(), 0, ty + 13); }
+  g.restore();
+}
+function drawDark(g, tg, st, t) {   // a sensor that must stay in the dark
+  const r = tg.r || 24, lit = !st.ok;
+  g.save(); g.translate(tg.x, tg.y);
+  g.fillStyle = '#050505'; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill();
+  g.strokeStyle = lit ? '#d3170c' : 'rgba(232,230,225,.45)'; g.lineWidth = lit ? 2.5 : 1.2;
+  if (lit) { g.globalAlpha = .65 + .35 * Math.sin(t / 90); }
+  g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); g.globalAlpha = 1;
+  g.lineWidth = 1.5; g.beginPath(); g.moveTo(-8, -8); g.lineTo(8, 8); g.moveTo(8, -8); g.lineTo(-8, 8); g.stroke();
+  g.font = '700 11px "JetBrains Mono",monospace'; g.textAlign = 'center'; g.fillStyle = lit ? '#ff5a4a' : '#e8e6e1'; g.globalAlpha = .9;
+  const ty = tg.y > O.H - 80 ? -r - 14 : r + 20;
+  g.fillText(lit ? 'ЗАСВЕЧЕН' : 'ТЬМА', 0, ty);
+  g.restore();
+}
+function drawSel(g, o, t) {
+  const R = o.t === 'prism' ? 70 : o.t === 'pol' ? 50 : 62, a = o.a * Math.PI / 180, hx = o.x + Math.cos(a) * R, hy = o.y + Math.sin(a) * R;
+  g.save();
+  g.strokeStyle = 'rgba(232,230,225,.4)'; g.setLineDash([3, 5]); g.lineWidth = 1; g.beginPath(); g.arc(o.x, o.y, R, 0, 7); g.stroke(); g.setLineDash([]);
+  g.strokeStyle = '#d3170c'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(o.x, o.y); g.lineTo(hx, hy); g.stroke();
+  g.fillStyle = '#d3170c'; g.beginPath(); g.arc(hx, hy, 11, 0, 7); g.fill();
+  g.fillStyle = '#0b0b0b'; g.beginPath(); g.arc(hx, hy, 3, 0, 7); g.fill();
+  g.font = '700 11px "JetBrains Mono",monospace'; g.fillStyle = '#e8e6e1'; g.textAlign = 'center';
+  g.fillText((Math.round(o.a * 10) / 10) + '°', o.x, o.y - R - 10);
+  g.restore();
+}
+function draw() {
+  if (!L || !res) return;
+  const t = performance.now();
+  if (lightDirty) { const t0 = performance.now(); light.set(res); const t1 = performance.now(); light.draw(undefined, tracer.gain, 0, tracer.gain); /* gain = all rays / rays in so far: brighter (same total light) and wider strips (no gaps) */ perf.add('pack', t1 - t0); perf.add('gl', performance.now() - t1); lightDirty = false; }
+  // the 2D layer only changes when something moves; unmet targets have a slowly running dashed ring (30 fps is plenty)
+  animT = t;
+  const hasPortal = [...(L.fixed || []), ...items].some(o => O.isPortal(o.t));
+  const anim = res.status.some(s => !s.ok) || hasPortal;
+  if (!ovDirty && !(anim && t - lastOv > 33)) return;
+  ovDirty = false; lastOv = t;
+  const g = cx;
+  g.setTransform(scale, 0, 0, scale, 0, 0); g.clearRect(0, 0, O.W, O.H);
+  g.fillStyle = 'rgba(232,230,225,.09)'; for (let x = 25; x < O.W; x += 50) for (let y = 25; y < O.H; y += 50) g.fillRect(x - .75, y - .75, 1.5, 1.5);
+  g.font = '400 9px "JetBrains Mono",monospace'; g.fillStyle = 'rgba(232,230,225,.25)'; g.textAlign = 'left';
+  if (mode === 'edit' && EG > 5) {   // the editor grid
+    g.save(); g.lineWidth = 1 / scale * 1.2;
+    for (let x = EG; x < O.W; x += EG) { g.strokeStyle = x % 100 === 0 ? 'rgba(232,230,225,.16)' : 'rgba(232,230,225,.06)'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, O.H); g.stroke(); }
+    for (let y = EG; y < O.H; y += EG) { g.strokeStyle = y % 100 === 0 ? 'rgba(232,230,225,.16)' : 'rgba(232,230,225,.06)'; g.beginPath(); g.moveTo(0, y); g.lineTo(O.W, y); g.stroke(); }
+    g.restore();
+  }
+  g.fillText(mode === 'edit' ? 'РЕДАКТОР · СЕТКА ' + EG : label.toUpperCase(), 12, 18); g.textAlign = 'right'; g.fillText('λ 420–680 НМ', O.W - 12, 18);
+  (L.fixed || []).filter(o => o.t === 'water').forEach(o => drawWater(g, o));
+  (L.walls || []).forEach(w => drawWall(g, w));
+  res.status.forEach((s, i) => drawTarget(g, L.targets[i], s, t, i));
+  L.sources.forEach(s => drawSource(g, s));
+  drawLinks(g, [...(L.fixed || []), ...items]);
+  drawSparks(g, [...(L.fixed || []), ...items], res.pflow || [], t);
+  (L.fixed || []).filter(o => o.t !== 'water').forEach(o => drawItem(g, { ...o, fixed: true }));
+  items.forEach(o => drawItem(g, o));
+  if (hint) L.sol.forEach(o => drawItem(g, o, true));
+  if (sel && items.includes(sel)) drawSel(g, sel, t);
+  if (mode === 'edit') drawEdSel(g);
+}
+/* Input events can arrive 60–240 times a second; the light is traced at most once per frame,
+   and not at all if no item moved or turned since the last trace. */
+let pending = false, lastSig = '', goalEls = [], goalOk = [], selShown = null;
+function recompute() { pending = true; ovDirty = true; }
+const sigOf = () => (mode === 'edit' ? 'E' + edRev : li) + '|' + items.map(o => o.t + o.x + ',' + o.y + ',' + o.a).join(';');
+/* Tracing runs in a Web Worker when the page may start one (the app, a web server); otherwise here.
+   The picture uses the chosen quality, the goals are always judged at normal quality. */
+let Q = +(save.q || 1);
+/* Light on several cores: the rays are cut into chunks (every n-th ray bundle, so a chunk covers the whole
+   scene evenly) and a pool of workers traces them at the same time; a frame is shown only when all of its
+   chunks are in, so the picture never pulses between rough and fine.
+   While an item moves, each frame traces half of the chunks (strips drawn twice as wide and bright, so it
+   looks the same, only softer): the light keeps up with the finger at an even pace. When it stops,
+   one full trace follows and the picture settles at the chosen quality. */
+const NW = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 2) - 1));
+const tracer = { w: null, pool: [], idle: [], seq: 0, levelId: 0, sent: null, job: null, gain: 1, shownFull: true };
+try {
+  for (let i = 0; i < NW; i++) { const w = new Worker('engine-worker.js'); w.onmessage = e => gotTrace(w, e.data); w.onerror = () => { tracer.w = null; tracer.pool = []; tracer.job = null; pending = true; }; tracer.pool.push(w); tracer.idle.push(w); }
+  tracer.w = tracer.pool[0];
+} catch (e) { tracer.w = null; tracer.pool = []; }
+const moving = () => !!drag || (kind === 'stand' && spin);
+function dispatch() {
+  const J = tracer.job; if (!J) return;
+  while (tracer.idle.length && J.next < J.lim) {
+    const w = tracer.idle.shift(), k = J.next++;
+    const msg = { seq: J.seq, items: J.items, q: Q, levelId: J.levelId, part: J.n > 1 ? [k, J.n] : null, judge: k === 0 };
+    if (w.levelId !== J.levelId) { msg.level = tracer.lvObj; w.levelId = J.levelId; }
+    w.postMessage(msg);
+  }
+}
+function showJob(J) {
+  const P = J.got.filter(Boolean);
+  let ns = 0, ng = 0; for (const p of P) { ns += p.ns; ng += p.ng; }
+  let sb = P[0].sb, gb = P[0].gb;
+  if (P.length > 1) {   // add the chunks up
+    sb = new Float64Array(ns * O.SEG); gb = new Float64Array(ng * O.GLW); let a = 0, b = 0;
+    for (const p of P) { sb.set(p.sb, a); a += p.sb.length; gb.set(p.gb, b); b += p.gb.length; }
+  }
+  const j = J.judge;
+  res = O.views({ sb, gb, ns, ng, status: j.status, win: j.win, parts: j.parts, pflow: P.flatMap(p => p.pflow), rays: j.rays });
+  tracer.gain = J.n / J.lim; tracer.shownFull = J.lim === J.n;
+  perf.segs = ns; perf.glows = ng; perf.rays = Math.round(j.rays / tracer.gain); perf.workers = tracer.pool.length; perf.chunks = J.lim + '/' + J.n;
+  lastSig = J.sig; lightDirty = true; ovDirty = true;
+  after();
+}
+function gotTrace(w, m) {
+  tracer.idle.push(w);
+  const J = tracer.job;
+  if (J && m.seq === J.seq && m.levelId === tracer.levelId && J.lv === L) {
+    J.got[m.k] = m; J.done++; if (m.status) J.judge = m;
+    perf.add('trace', m.ms);
+    if (J.done === J.lim) { perf.add('traceAll', performance.now() - J.t0); perf.lights++; tracer.job = null; showJob(J); }
+  }
+  if (sigOf() !== lastSig || !tracer.shownFull) pending = true;
+  if (pending) flush(); else dispatch();
+}
+function compute(sig) {
+  if (tracer.w) {
+    // a frame for a level that has since changed (the editor makes a new level on every edit) will never be shown: drop it;
+    // also drop one that takes far too long (a worker hung or was killed by the system), so the picture can never freeze
+    if (tracer.job && (tracer.job.lv !== L || performance.now() - tracer.job.t0 > 4000)) tracer.job = null;
+    if (tracer.job) { dispatch(); return; }   // one frame at a time; the next starts as soon as this one is in
+    if (sig === lastSig && tracer.shownFull) return;
+    const n = Q >= 8 ? 8 : Q >= 2 ? 4 : 1, lim = n > 1 && moving() ? n / 2 : n;
+    if (tracer.sent !== L) { ++tracer.levelId; tracer.lvObj = JSON.parse(JSON.stringify(L)); tracer.sent = L; }
+    tracer.job = { lv: L, seq: ++tracer.seq, sig, n, lim, next: 0, done: 0, got: [], judge: null, items: items.map(o => ({ t: o.t, x: o.x, y: o.y, a: o.a })), levelId: tracer.levelId, t0: performance.now() };
+    dispatch();
+    return;
+  }
+  const t0 = performance.now(); const r = O.evaluate(L, items, Q === 1 ? {} : { q: Q, merge: true }); const t1 = performance.now();   // main thread: at normal quality one plain trace serves both
+  if (Q !== 1) { const j = O.evaluate(L, items); r.status = j.status; r.win = j.win; r.parts = j.parts; }
+  res = r; tracer.gain = 1; perf.add('trace', t1 - t0); perf.add('traceAll', performance.now() - t0); perf.segs = r.ns; perf.glows = r.ng; perf.rays = r.rays; perf.lights++;
+  lastSig = sig; lightDirty = true; ovDirty = true;
+}
+function flush() {
+  pending = false;
+  const sig = sigOf();
+  if (sig !== lastSig || !res || (tracer.w && !tracer.shownFull && !moving())) compute(sig);
+  after();
+}
+function after() {
+  if (!res) return;
+  if (mode === 'play') res.status.forEach((s, i) => { if (goalOk[i] !== s.ok && goalEls[i]) { goalOk[i] = s.ok; goalEls[i].classList.toggle('ok', s.ok); } });   // touch the DOM only on change
+  if (mode === 'play' && selShown !== !!sel) { selShown = !!sel; ['rl', 'rl1', 'rr1', 'rr', 'del'].forEach(id => $('#' + id).classList.toggle('dis', !sel)); }
+  if (mode === 'play' && kind !== 'stand' && res.win && !drag && !won) { won = true; clearTimeout(winT); winT = setTimeout(win, 650); vib(30); }
+  if (!res.win) { won = false; clearTimeout(winT); }
+  if (!drag) snap();
+}
+function buildGoals() {
+  const gl = $('#goals'); gl.innerHTML = ''; goalEls = []; goalOk = [];
+  L.targets.forEach(tg => {
+    const d = document.createElement('div'); d.className = 'goal';
+    d.innerHTML = `<i style="background:${COL[tg.c]};${tg.c === 'any' ? 'border:1px solid #888;background:none' : ''}"></i>${CN[tg.c]}${tg.sharp ? ' · фокус' : ''}${tgTag(tg).toLowerCase()}`;
+    gl.appendChild(d); goalEls.push(d); goalOk.push(false);
+  });
+}
+(function loop() {
+  requestAnimationFrame(loop);   // first: an error in one frame must never stop the next ones
+  if (kind === 'stand' && spin && items[0] && !drag) { items[0].a = (items[0].a + .4) % 120; recompute(); }
+  if (($('#game').classList.contains('on') || $('#edit').classList.contains('on')) && L) {
+    if (tracer.job && performance.now() - tracer.job.t0 > 4000) pending = true;   // a stuck frame is dropped in compute()
+    try { if (pending) flush(); draw(); } catch (e) { console.error(e); ovDirty = true; }
+    perf.frame();
+  }
+})();
+
+/* ---------- performance panel: tap the level number (top right) three times ---------- */
+const perf = {
+  on: /[?&]perf/.test(location.search), user: /[?&]perf/.test(location.search), acc: {}, n: {}, segs: 0, glows: 0, rays: 0, lights: 0, lps: 0, fr: [], el: null,
+  add(k, v) { this.acc[k] = (this.acc[k] || 0) * .9 + v * .1; },   // smoothed average
+  frame() {
+    if (!this.on) return;
+    const t = performance.now(); this.fr.push(t); while (this.fr.length && t - this.fr[0] > 1000) this.fr.shift();
+    if (t - (this.last || 0) < 250) return;
+    if (t - (this.l0 || 0) >= 1000) { this.lps = this.lights * 1000 / (t - (this.l0 || t - 1000)); this.lights = 0; this.l0 = t; }
+    this.last = t;
+    if (!this.el) { this.el = document.createElement('div'); this.el.style.cssText = 'position:fixed;left:6px;top:calc(6px + env(safe-area-inset-top));z-index:9;background:rgba(0,0,0,.82);color:#cfe;font:10px/1.35 monospace;padding:6px 8px;pointer-events:none;white-space:pre'; document.body.append(this.el); }
+    const a = this.acc, f = v => (v || 0).toFixed(1), st = light.stats ? light.stats() : {};
+    this.el.textContent = `FPS ${this.fr.length} · обновлений света ${Math.round(this.lps)}/с\nлучей ${this.rays} · отрезков ${this.segs} · вспышек ${this.glows}\nкачество ×${Q} · расчёт ${f(a.trace)} мс${Q !== 1 ? ' (+проверка ' + f((a.traceAll || 0) - (a.trace || 0)) + ')' : ''} · ${tracer.w ? 'потоков ' + tracer.pool.length + ' · частей ' + (perf.chunks || '1/1') : 'основной поток'}\npack+upload ${f(a.pack)} ms · gl submit ${f(a.gl)} ms\ninstances ${st.instances || '—'} · draw calls ${st.drawCalls || '—'} \nзаливка ${st.fillMpx ? st.fillMpx.toFixed(1) : '—'} Мп (без половинного буфера ${st.fillWasMpx ? st.fillWasMpx.toFixed(1) : '—'})\nlight buffer ${st.buffers ? st.buffers.join('×') : '—'} · ${light.kind}`;
+  }
+};
+$('#lvno').addEventListener('click', () => { perf.taps = (perf.taps || 0) + 1; clearTimeout(perf.tt); perf.tt = setTimeout(() => perf.taps = 0, 600); if (perf.taps >= 3) { perf.on = perf.user = !perf.on; perf.taps = 0; if (!perf.on && perf.el) { perf.el.remove(); perf.el = null; } } });
+
+/* ---------- tray ---------- */
+function left(t) { return (L.tray[t] || 0) - items.filter(o => o.t === t).length; }
+function iconCv(t) {
+  const c = document.createElement('canvas'); c.width = 88; c.height = 68; const g = c.getContext('2d');
+  g.scale(.5, .5); drawItem(g, { t, x: 88, y: 68, a: t === 'prism' ? 0 : t === 'mirror' ? -30 : 90 }); return c;
+}
+function buildTray() {
+  const tr = $('#tray'); tr.innerHTML = '';
+  for (const t of Object.keys(L.tray)) {
+    const b = document.createElement('button'); b.className = 'ti'; b.dataset.t = t;
+    b.append(iconCv(t)); b.insertAdjacentHTML('beforeend', `<span>${TN[t]}</span><b></b>`);
+    b.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      if (tr.scrollWidth > tr.clientWidth + 2) { trayPress = { t, sx: e.clientX, sy: e.clientY, sl: tr.scrollLeft, tr }; capture(e); return; }   // wait: a sideways swipe scrolls the tray
+      takeFromTray(t, e);
+    });
+    tr.appendChild(b);
+  }
+  updTray();
+}
+let trayPress = null;
+function takeFromTray(t, e) {
+      if (left(t) <= 0) return;
+      const o = { t, x: O.W / 2, y: O.H / 2, a: DEF_A[t] }; items.push(o); sel = o;
+      drag = { o, mode: 'move', dx: 0, dy: -60, fromTray: true, sx: e.clientX, sy: e.clientY, moved: false };
+      const p = toField(e); o.x = p.x; o.y = p.y - 60;
+      capture(e); updTray(); recompute();
+}
+function updTray() { document.querySelectorAll('#tray .ti').forEach(b => { const n = left(b.dataset.t); b.querySelector('b').textContent = n; b.classList.toggle('empty', n <= 0); }); }
+
+/* ---------- input ---------- */
+function toField(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * O.W, y: (e.clientY - r.top) / r.height * O.H }; }
+function inField(p) { return p.x > 0 && p.y > 0 && p.x < O.W && p.y < O.H; }
+function capture(e) { try { e.target.setPointerCapture(e.pointerId); } catch (_) {} }
+const clampA = (o, a) => { const P = PERIOD[o.t]; return ((a % P) + P) % P; };
+/* Turning by finger feels like a wheel with notches: every 45° is a notch that holds for ±6° of finger
+   travel (with a short buzz); between two notches the item turns in 5° steps, a little faster than the finger.
+   Any single degree is still reachable with the −1°/+1° buttons. */
+function detent(raw) {
+  const r = ((raw % 360) + 360) % 360, base = Math.floor(r / 45) * 45, d = r - base;
+  if (d < 8) return base; if (d > 37) return base + 45;   // a wide dead zone: the item rests on every 45° (0, 45, 90, 180…)
+  return base + 5 + Math.round((d - 8) / 29 * 7) * 5;
+}
+function undetent(a) {   // finger angle that gives angle a (so grabbing the handle never makes the item jump)
+  const r = ((a % 360) + 360) % 360, base = Math.floor(r / 45) * 45, d = r - base;
+  return d < 2.5 ? base + d : base + 8 + (Math.min(d, 40) - 5) / 35 * 29;
+}
+/* The finger may go anywhere while turning: the item follows the change of the finger's direction around it,
+   so on a wider circle the same finger travel turns it less (slower, finer). Far out (beyond 150 units)
+   the steps become 1° with light notches at every 45°; right over the centre the direction is ignored. */
+function fineDetent(raw) {
+  const r = ((raw % 360) + 360) % 360, base = Math.floor(r / 45) * 45, d = r - base;
+  // far out: 1° steps, but every 45° still holds the item for 5° of finger travel each side, so 0/45/90/180 are easy to hit
+  return d < 5 ? base : d > 40 ? base + 45 : base + 1 + Math.round((d - 5) / 35 * 43);
+}
+function turnBy(o, p) {
+  const dx = p.x - o.x, dy = p.y - o.y, R = Math.hypot(dx, dy);
+  if (R > 14) { const ang = Math.atan2(dy, dx) * 180 / Math.PI; drag.A += ((ang - drag.prev) % 360 + 540) % 360 - 180; drag.prev = ang; }
+  return turn(o, drag.A, R > 150);
+}
+/* Round angles (every 45°) hold on: once the item has settled on one, the finger must travel 14° away from it
+   (10° when far out) before it lets go; until then it stays exactly on 0, 45, 90, 180… */
+function turn(o, raw, fine) {
+  let a = fine ? fineDetent(raw) : detent(raw);
+  if (drag) {
+    if (drag.hold != null) { const d = ((raw - drag.hold) % 360 + 540) % 360 - 180; if (Math.abs(d) < (fine ? 10 : 14)) a = ((drag.hold % 360) + 360) % 360; else drag.hold = null; }
+    if (drag.hold == null && a % 45 === 0) drag.hold = Math.round(raw / 45) * 45;
+  }
+  if (drag && drag.lastA !== a) { if (a % 45 === 0) vib(14); drag.lastA = a; }
+  return a;
+}
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault(); const p = toField(e);
+  if (mode === 'edit') return edDown(e, p);
+  if (sel && items.includes(sel)) {
+    const R = sel.t === 'prism' ? 70 : sel.t === 'pol' ? 50 : 62, a = sel.a * Math.PI / 180;
+    if (Math.hypot(p.x - sel.x - Math.cos(a) * R, p.y - sel.y - Math.sin(a) * R) < 26) {
+      drag = { o: sel, mode: 'rot', A: undetent(sel.a), prev: Math.atan2(p.y - sel.y, p.x - sel.x) * 180 / Math.PI, lastA: sel.a }; capture(e); return;
+    }
+  }
+  let best = null, bd = 56;
+  for (const o of items) { const d = Math.hypot(p.x - o.x, p.y - o.y); if (d < bd) { bd = d; best = o; } }
+  sel = best;
+  if (best) { drag = { o: best, mode: 'move', dx: best.x - p.x, dy: best.y - p.y }; capture(e); }
+  recompute();
+});
+window.addEventListener('pointermove', e => {
+  if (trayPress && !drag) {   // finger down on the tray: sideways = scroll it, up = take the item out
+    const P = trayPress, dx = e.clientX - P.sx, dy = e.clientY - P.sy;
+    if (P.scroll || (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy))) { P.scroll = true; P.tr.scrollLeft = P.sl - dx; return; }
+    if (Math.abs(dy) > 10) { trayPress = null; takeFromTray(P.t, e); }
+    return;
+  }
+  if (!drag) return;
+  const p = toField(e), o = drag.o;
+  if (mode === 'edit') return edMove(p);
+  if (drag.mode === 'move') { const q = pushOff(o, Math.round((p.x + drag.dx) / 5) * 5, Math.round((p.y + drag.dy) / 5) * 5); o.x = q.x; o.y = q.y; }
+  else { const a0 = o.a; o.a = clampA(o, turnBy(o, p)); if (blocked(o, o)) o.a = a0; }   // turning cannot swing it into a sensor
+  recompute();
+});
+/* Darkness sensors are solid for items: a dragged item stops against one and slides around it
+   (pushed straight out from the sensor's centre, step by step, until it no longer touches it). */
+// other bodies an item cannot overlap: the items already placed and the fixed ones (not water)
+const solids = o => [...(L.fixed || []).filter(q => q.t !== 'water'), ...items.filter(q => q !== o)];
+const blocked = (o, t) => O.onSensor(L, t) || solids(o).some(q => O.overlap(t, q));
+function pushOff(o, x, y) {
+  const t = { ...o, x, y };
+  for (let k = 0; k < 60 && blocked(o, t); k++) {
+    const q = solids(o).find(q => O.overlap(t, q));
+    const T = q ? { x: q.x, y: q.y } : O.blockers(L).find(b => O.itemDist(t, b.x, b.y) < b.r);
+    // push out on the side the item came from, so it cannot pass through the sensor
+    let dx = t.x - T.x, dy = t.y - T.y, d = Math.hypot(dx, dy); const ox = o.x - T.x, oy = o.y - T.y;
+    if (d < .5 || dx * ox + dy * oy < 0) { dx = ox; dy = oy; d = Math.hypot(dx, dy); if (d < .5) { dx = 0; dy = -1; d = 1; } }
+    t.x += dx / d * 3; t.y += dy / d * 3;
+  }
+  return { x: Math.round(t.x), y: Math.round(t.y) };
+}
+// items cannot be put into water: test the centre and a ring around it
+const inWater = o => (L.fixed || []).some(w => w.t === 'water' && [[0, 0], ...Array.from({ length: 12 }, (_, k) => [Math.cos(k * .5236) * 42, Math.sin(k * .5236) * 42])].some(([dx, dy]) => O.inPoly(w.pts, o.x + dx, o.y + dy)));
+function endDrag(e) {
+  if (trayPress) { const P = trayPress; trayPress = null; if (!P.scroll && e.type === 'pointerup') { takeFromTray(P.t, e); } }   // a tap without moving: same as before (item appears, can be placed)
+  if (!drag) return;
+  if (mode === 'edit') { edUp(); drag = null; edChanged(); edCtx(); ovDirty = true; return; }
+  const o = drag.o; drag = null; pending = true;
+  if (blocked(o, o)) { const q = pushOff(o, o.x, o.y); o.x = q.x; o.y = q.y; }
+  if (!inField({ x: o.x, y: o.y }) || o.x < 20 || o.y < 20 || o.x > O.W - 20 || o.y > O.H - 20 || inWater(o)) { items = items.filter(x => x !== o); if (sel === o) sel = null; }
+  updTray(); recompute();
+}
+window.addEventListener('pointerup', endDrag); window.addEventListener('pointercancel', endDrag);
+const rotBy = d => () => { if (!sel) return; const a0 = sel.a; sel.a = clampA(sel, Math.round((sel.a + d) * 10) / 10); if (blocked(sel, sel)) { sel.a = a0; toast('упирается'); } recompute(); };
+$('#rl').onclick = rotBy(-5); $('#rl1').onclick = rotBy(-1); $('#rr1').onclick = rotBy(1); $('#rr').onclick = rotBy(5);
+$('#del').onclick = () => { items = items.filter(x => x !== sel); sel = null; updTray(); recompute(); };
+$('#reset').onclick = () => { items = []; sel = null; hint = false; updTray(); recompute(); };
+$('#hint').onclick = () => { hint = !hint; ovDirty = true; $('#hint').textContent = hint ? 'скрыть подсказку' : 'подсказка'; };
+const vib = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
+
+/* ---------- screens ---------- */
+function show(id) { document.querySelectorAll('.scr').forEach(s => s.classList.toggle('on', s.id === id)); }
+// what is being played: a level of the game, one of "my levels", or a test run from the editor
+var kind = 'main', myIdx = -1, label = '';   // var: the frame loop starts before this line runs
+function start(i, keep) { li = i; kind = 'main'; play(LV[i], 'опыт ' + String(i + 1).padStart(2, '0') + ' / ' + LV.length, keep); }
+function play(level, lab, keep) {
+  mode = 'play'; L = level; items = keep || []; sel = null; hint = false; won = !!keep && O.evaluate(L, items).win;
+  label = lab; $('#hint').textContent = 'подсказка'; $('#hint').classList.toggle('off', !(L.sol && L.sol.length));
+  $('#lvno').textContent = lab; $('#back').textContent = kind === 'test' ? '← редактор' : '← опыты';
+  $('#hud').style.display = kind === 'stand' ? 'none' : '';
+  $('#lvname').textContent = L.name;
+  $('#game .wrap').insertBefore($('#stage'), $('#tray'));
+  $('#standbar').style.display = kind === 'stand' ? '' : 'none'; perf.on = kind === 'stand' || perf.user;
+  if (!perf.on && perf.el) { perf.el.remove(); perf.el = null; }
+  show('game'); buildGoals(); lastSig = ''; res = null; flush(); buildTray(); fit(); recompute();
+}
+function win() {
+  if (kind === 'test') return testWon();
+  if (kind === 'main' && !save.done.includes(li)) { save.done.push(li); store(); }
+  if (kind === 'my') { save.myDone = save.myDone || []; const id = my[myIdx] && my[myIdx].id; if (id && !save.myDone.includes(id)) { save.myDone.push(id); store(); } }
+  $('#wno').textContent = label + ' — завершён';
+  const n = L.targets.length;
+  $('#wtxt').textContent = n > 1 ? 'все ' + n + ' цели в свету' : (L.targets[0].sharp ? 'чёткий луч в цели' : 'луч достиг цели');
+  $('#wnext').style.display = kind === 'main' && li < LV.length - 1 ? '' : 'none';
+  $('#win').classList.add('on'); vib([20, 40, 60]);
+}
+$('#wnext').onclick = () => { $('#win').classList.remove('on'); start(li + 1); };
+$('#back').onclick = () => kind === 'test' ? openEditor() : menu();
+function menu() {
+  show('menu'); L = null; snap();
+  const gr = $('#grid'); gr.innerHTML = '';
+  const kinds = l => [...new Set(l.targets.map(t => t.c))];
+  LV.forEach((l, i) => {
+    const b = document.createElement('button');
+    const open = save.dev || i === 0 || save.done.includes(i - 1) || save.done.includes(i);
+    b.className = 'lv' + (save.done.includes(i) ? ' done' : '') + (open ? '' : ' lock');
+    b.innerHTML = `<b>${String(i + 1).padStart(2, '0')}</b><span>${l.name}</span>` +
+      kinds(l).map((c, k) => `<i class="dot" style="right:${7 + k * 10}px;background:${COL[c]}"></i>`).join('');
+    b.onclick = () => start(i);
+    gr.appendChild(b);
+  });
+  $('#prog').textContent = save.done.length + ' / ' + LV.length;
+  $('#qbtn').textContent = 'качество света · ' + QN[Q];
+  const dv = $('#devbtn'); dv.textContent = 'режим разработчика · ' + (save.dev ? 'вкл: все уровни открыты' : 'выкл'); dv.classList.toggle('on', !!save.dev);
+  const mg = $('#mygrid'); mg.innerHTML = '';
+  const nw = document.createElement('button'); nw.className = 'lv new'; nw.innerHTML = '<b>+</b><span>создать</span>'; nw.onclick = () => newLevel(); mg.appendChild(nw);
+  const im = document.createElement('button'); im.className = 'lv new'; im.innerHTML = '<b>⇩</b><span>вставить код</span>'; im.onclick = () => importCode(); mg.appendChild(im);
+  my.forEach((l, i) => {
+    const b = document.createElement('button'); b.className = 'lv mine' + (save.myDone && save.myDone.includes(l.id) ? ' done' : '');
+    b.innerHTML = `<b>${String(i + 1).padStart(2, '0')}</b><span>${esc(l.name)}</span>` + kinds(l).map((c, k) => `<i class="dot" style="right:${7 + k * 10}px;background:${COL[c]}"></i>`).join('');
+    b.onclick = () => myActions(i); mg.appendChild(b);
+  });
+  $('#myn').textContent = my.length;
+  hero();
+}
+$('#tomy').onclick = () => $('#mygrid').scrollIntoView({ behavior: 'smooth', block: 'center' });
+const QS = [.5, 1, 2, 4, 8, 10, 15, 20], QN = { .5: '×½ экономно', 1: '×1 обычное', 2: '×2 высокое', 4: '×4 очень высокое', 8: '×8 ультра', 10: '×10 ультра', 15: '×15 экстрим', 20: '×20 максимум' };
+function setQ(q) { Q = q; save.q = q; store(); lastSig = ''; pending = true; $('#qbtn').textContent = 'качество света · ' + QN[q]; document.querySelectorAll('#standbar [data-q]').forEach(b => b.classList.toggle('pri2', +b.dataset.q === q)); }
+$('#qbtn').onclick = () => { setQ(QS[(QS.indexOf(Q) + 1) % QS.length]); toast('качество света ' + QN[Q]); };
+document.querySelectorAll('#standbar [data-q]').forEach(b => b.onclick = () => setQ(+b.dataset.q));
+// the stand: a busy scene to look at the light and measure speed; "вращать" turns the prism every frame
+const STAND = { name: 'Стенд', sources: [{ x: 50, y: 150, a: 6 }, { x: 470, y: 690, a: 0, k: 'lamp', p: .9 }, { x: 560, y: 60, a: 160, k: 'torch', cone: 10 }],
+  walls: [], fixed: [{ t: 'water', rip: .2, x: 300, y: 660, pts: [[1, 560], [599, 560], [599, 799], [1, 799]] }, { t: 'mirror', x: 70, y: 470, a: 60 }, { t: 'cx', x: 330, y: 470, a: 90 }, { t: 'pa', x: 560, y: 320, a: 90 }, { t: 'pb', x: 40, y: 330, a: 90 }, { t: 'pol', x: 420, y: 140, a: 30 }],
+  targets: [], tray: { mirror: 2, cx: 1, cc: 1, prism: 1, pol: 1, frost: 1, split: 1 }, sol: [] };
+var spin = false;
+$('#spin').onclick = () => { spin = !spin; $('#spin').classList.toggle('pri2', spin); pending = true; };
+$('#standbtn').onclick = () => { kind = 'stand'; li = -1; play(STAND, 'стенд', [{ t: 'prism', x: 230, y: 175, a: 20 }]); setQ(Q); };
+$('#devbtn').onclick = () => { save.dev = !save.dev; store(); menu(); toast(save.dev ? 'все уровни открыты' : 'режим разработчика выключен'); };
+/* hero: a real traced prism */
+let heroR = null;
+function hero() {
+  const c = $('#heroCv'), lc = $('#heroLg'), r = c.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2.5);
+  if (!r.width || !r.height) return;
+  const HW = 600, HH = Math.round(600 * r.height / r.width);
+  for (const k of [c, lc]) { k.width = Math.round(r.width * dpr); k.height = Math.round(r.height * dpr); }
+  heroR = heroR || LightRenderer(lc, HW, HH);
+  // the prism sways slowly, so the spectrum sweeps and breathes
+  const tm = performance.now() / 1000, sw = Math.sin(tm * .55) * 7 + Math.sin(tm * .23) * 3;
+  const Ld = { sources: [{ x: 4, y: HH * .3, a: 7 }], targets: [] }, pr = { t: 'prism', x: 330, y: HH * .4, a: 14 + sw, size: 120 };
+  heroR.set(O.trace(Ld, [pr])); heroR.draw([.043, .043, .043], 1.02 + .1 * (.5 + .5 * Math.sin(tm * 1.3)));
+  const g = c.getContext('2d'), s = r.width / HW * dpr; g.setTransform(s, 0, 0, s, 0, 0); g.clearRect(0, 0, HW, HH);
+  drawItem(g, pr);
+  g.fillStyle = '#d3170c'; g.fillRect(560, 14, 40, 40);
+}
+// keep the menu hero alive while the menu is on screen (about 30 frames a second, nothing when hidden)
+(function heroLoop() {
+  let last = 0;
+  const step = t => { if (t - last > 33 && $('#menu').classList.contains('on') && !document.hidden) { last = t; try { hero(); } catch (e) {} } requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+})();
+/* ---------- my levels (saved in this browser / phone) ---------- */
+let my = []; try { my = JSON.parse(localStorage.getItem('luch-my')) || []; } catch (e) {}
+const storeMy = () => { try { localStorage.setItem('luch-my', JSON.stringify(my)); } catch (e) {} };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+function modal(html) { $('#mcard').innerHTML = html; $('#modal').classList.add('on'); }
+const closeModal = () => $('#modal').classList.remove('on');
+$('#modal').addEventListener('pointerdown', e => { if (e.target.id === 'modal') closeModal(); });
+// a level as text, to send to someone (or to Claude) and paste back in
+const codeOf = l => 'LUCH:' + JSON.stringify({ name: l.name, sources: l.sources, walls: l.walls || [], fixed: l.fixed || [], targets: l.targets, tray: l.tray, sol: l.sol || [] });
+function shareCode(l) {
+  const code = codeOf(l);
+  modal(`<div class="red"></div><div class="mono">код уровня</div><h3>${esc(l.name)}</h3><textarea id="mtxt" readonly style="width:100%;height:150px;background:#0b0b0b;color:#e8e6e1;border:1px solid var(--line);font:10px 'JetBrains Mono',monospace">${esc(code)}</textarea>
+    <div class="serif">Код скопирован. Если нет — выдели текст и скопируй сам.</div><div class="row"><button id="mok" class="pri">готово</button></div>`);
+  $('#mok').onclick = closeModal; const t = $('#mtxt'); t.focus(); t.select();
+  (navigator.clipboard ? navigator.clipboard.writeText(code) : Promise.reject()).then(() => toast('код скопирован'), () => { try { document.execCommand('copy'); } catch (e) {} });
+}
+function importCode() {
+  modal(`<div class="red"></div><div class="mono">вставить уровень</div><h3>Код уровня</h3><textarea id="mtxt" placeholder="LUCH:{...}" style="width:100%;height:150px;background:#0b0b0b;color:#e8e6e1;border:1px solid var(--line);font:10px 'JetBrains Mono',monospace"></textarea>
+    <div class="row"><button id="mno">отмена</button><button id="mok" class="pri">добавить</button></div>`);
+  $('#mno').onclick = closeModal;
+  $('#mok').onclick = () => {
+    try {
+      const txt = $('#mtxt').value.trim(), l = JSON.parse(txt.slice(txt.indexOf('{')));
+      if (!Array.isArray(l.sources) || !Array.isArray(l.targets) || !l.tray) throw 0;
+      my.push({ ...l, id: Date.now() }); storeMy(); closeModal(); menu(); toast('уровень добавлен в «мои»');
+    } catch (e) { toast('не похоже на код уровня'); }
+  };
+}
+function myActions(i) {
+  const l = my[i];
+  modal(`<div class="red"></div><div class="mono">мой уровень ${String(i + 1).padStart(2, '0')}</div><h3>${esc(l.name)}</h3>
+    <div class="serif">${l.targets.length} ${l.targets.length === 1 ? 'цель' : 'цели'} · предметов в лотке: ${Object.values(l.tray).reduce((a, b) => a + b, 0)}</div>
+    <div class="row"><button id="mdel" style="border-color:var(--red);color:var(--red)">удалить</button><button id="medit">изменить</button><button id="mplay" class="pri">играть</button></div>
+    <div class="row"><button id="mcode">скопировать код уровня</button></div>`);
+  $('#mcode').onclick = () => shareCode(my[i]);
+  $('#mplay').onclick = () => { closeModal(); kind = 'my'; myIdx = i; play(my[i], 'мой · ' + String(i + 1).padStart(2, '0')); };
+  $('#medit').onclick = () => { closeModal(); editLevel(i); };
+  $('#mdel').onclick = () => { if ($('#mdel').dataset.sure) { my.splice(i, 1); storeMy(); closeModal(); menu(); toast('уровень удалён'); } else { $('#mdel').dataset.sure = 1; $('#mdel').textContent = 'точно?'; } };
+}
+
+/* ---------- level editor ----------
+   Editor objects: src {x,y,a,c} · tgt {x,y,c,sharp} · wall {x1,y1,x2,y2} · water {x0,y0,x1,y1,rip} · item {t,x,y,a}
+   They are turned into an ordinary level (sources, walls, fixed, targets, tray) for the tracer after every change. */
+let E = null, eSel = null, edRev = 0;
+// editor grid: everything moves in steps of EG units; 10 and 20 also draw the grid on the field
+let EG = 5; try { EG = +localStorage.getItem('luch-grid') || 5; } catch (e) {}
+const GRIDS = [5, 10, 20, 25];
+function setGrid(g) { EG = g; try { localStorage.setItem('luch-grid', g); } catch (e) {} if ($('#egrid')) $('#egrid').textContent = 'сетка ' + g; ovDirty = true; }
+$('#egrid').onclick = () => { setGrid(GRIDS[(GRIDS.indexOf(EG) + 1) % GRIDS.length]); toast(EG === 5 ? 'сетка мелкая (5)' : 'сетка ' + EG + ': всё встаёт на её узлы'); };
+setTimeout(() => setGrid(EG));
+const ITEM_T = ['gth', 'scr', 'ball', 'sph', 'pol', 'frost', 'mirror', 'cx', 'cc', 'prism', 'rprism', 'split', 'fr', 'fg', 'fb', 'pa', 'pb', 'qa', 'qb'];
+const SRC_C = ['w', 'r', 'g', 'b'], TGT_C = ['any', 'w', 'r', 'g', 'b', 'y', 'm', 'cy', 'pk', 'lb', 'lg', 'x'], RIPS = [0, .08, .2, .35];
+const blank = () => ({ name: 'мой уровень', objs: [{ k: 'src', x: 60, y: 400, a: 0, c: 'w' }, { k: 'tgt', x: 520, y: 400, c: 'any', sharp: false }], tray: { mirror: 2 }, ok: false, sol: null, id: null });
+function toEd(l) {   // a saved level back into editor objects
+  const o = [];
+  l.sources.forEach(s => o.push({ k: 'src', x: s.x, y: s.y, a: s.a, c: s.c || 'w', sk: s.k || 'beam', p: s.p || 1 }));
+  (l.walls || []).forEach(w => o.push({ k: 'wall', x1: w[0], y1: w[1], x2: w[2], y2: w[3] }));
+  (l.fixed || []).forEach(f => {
+    if (f.t === 'water') { const xs = f.pts.map(p => p[0]), ys = f.pts.map(p => p[1]); o.push({ k: 'water', x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys), rip: f.rip || 0 }); }
+    else o.push({ k: 'item', t: f.t, x: f.x, y: f.y, a: f.a });
+  });
+  l.targets.forEach(t => t.strip ? o.push({ k: 'strip', x1: t.strip[0], y1: t.strip[1], x2: t.strip[2], y2: t.strip[3], c: t.c }) : o.push({ k: 'tgt', x: t.x, y: t.y, c: t.c, sharp: !!t.sharp, b: t.max ? 'soft' : t.r && t.r < 20 ? 'bright' : 'norm', lo: t.need ? Math.round(t.need * 1000) / 10 : null, hi: t.max ? Math.round(t.max * 1000) / 10 : null, ...(t.solid ? { solid: true, open: t.open || 180, a: t.oa || 0 } : {}) }));
+  return { name: l.name, objs: o, tray: { ...l.tray }, ok: true, sol: l.sol, id: l.id };
+}
+function edLevel() {   // editor objects -> level
+  const O_ = E.objs;
+  return {
+    name: E.name || 'без названия',
+    sources: O_.filter(o => o.k === 'src').map(o => ({ x: o.x, y: o.y, a: o.a, ...(o.c !== 'w' ? { c: o.c } : {}), ...(o.sk && o.sk !== 'beam' ? { k: o.sk } : {}), ...(o.p && o.p !== 1 ? { p: o.p } : {}) })),
+    walls: O_.filter(o => o.k === 'wall').map(o => [o.x1, o.y1, o.x2, o.y2]),
+    fixed: [...O_.filter(o => o.k === 'water').map(o => ({ t: 'water', rip: o.rip, x: (o.x0 + o.x1) / 2, y: (o.y0 + o.y1) / 2, pts: [[o.x0, o.y0], [o.x1, o.y0], [o.x1, o.y1], [o.x0, o.y1]] })),
+            ...O_.filter(o => o.k === 'item').map(o => ({ t: o.t, x: o.x, y: o.y, a: o.a }))],
+    targets: [...O_.filter(o => o.k === 'tgt').map(o => ({ c: o.c, sharp: o.sharp && o.c !== 'x', x: o.x, y: o.y, r: o.b === 'bright' ? 12 : 24, ...(o.solid && o.c !== 'x' ? { solid: true, open: o.open || 180, oa: o.a || 0 } : {}), ...(o.lo != null ? { need: o.lo / 100 } : o.b === 'bright' ? { need: .45 } : o.b === 'soft' ? { need: .12 } : {}), ...(o.hi != null ? { max: o.hi / 100 } : o.b === 'soft' ? { max: .35 } : {}) })),
+              ...O_.filter(o => o.k === 'strip').map(o => ({ c: o.c, strip: [o.x1, o.y1, o.x2, o.y2], need: .05 }))],
+    tray: Object.fromEntries(Object.entries(E.tray).filter(([, n]) => n > 0)),
+    sol: E.sol || []
+  };
+}
+const storeDraft = () => { try { localStorage.setItem('luch-draft', JSON.stringify(E)); } catch (e) {} };
+function newLevel() {   // an unsaved draft is continued; otherwise a fresh field
+  let d = null; try { d = JSON.parse(localStorage.getItem('luch-draft')); } catch (e) {}
+  E = d && !d.id && d.objs ? d : blank(); delete E.idx; eSel = null; eGroup = null; openEditor();
+  if (E !== d) return; toast('продолжаю черновик');
+}
+function editLevel(i) { E = toEd(my[i]); E.idx = i; eSel = null; eGroup = null; openEditor(); }
+function openEditor() {
+  mode = 'edit'; kind = 'edit'; items = []; sel = null; hint = false; drag = null;
+  $('#ename').value = E.name; $('#estage').appendChild($('#stage'));
+  show('edit'); buildPal(); edChanged(true); fit();
+}
+function edChanged(keepOk) {
+  if (!keepOk && E.ok) { E.ok = false; E.sol = null; }
+  L = edLevel(); edRev++; lastSig = ''; res = null; flush(); recompute(); storeDraft(); edCtx();
+  const n = E.objs.filter(o => o.k === 'src').length, m = E.objs.filter(o => o.k === 'tgt' || o.k === 'strip').length;
+  $('#einfo').textContent = `источников ${n} · целей ${m} · в лотке ${Object.values(E.tray).reduce((a, b) => a + b, 0)}`;
+  $('#echeck').textContent = E.ok ? '✓ проверен — можно сохранить' : 'не проверен'; $('#echeck').classList.toggle('ok', E.ok);
+  $('#esave').classList.toggle('off', !E.ok); $('#esave').classList.toggle('pri2', E.ok);
+}
+$('#ename').addEventListener('input', () => { E.name = $('#ename').value; L.name = E.name; storeDraft(); });
+$('#eback').onclick = () => { mode = 'play'; menu(); };
+$('#enew').onclick = () => { if ($('#enew').dataset.sure) { delete $('#enew').dataset.sure; $('#enew').textContent = 'заново'; E = blank(); eSel = null; eGroup = null; edChanged(); toast('пустое поле'); } else { $('#enew').dataset.sure = 1; $('#enew').textContent = 'точно?'; setTimeout(() => { delete $('#enew').dataset.sure; $('#enew').textContent = 'заново'; }, 2500); } };
+// palette: tap a tile to put that thing in the middle of the field
+const PAL = [['src', 'источник'], ['tgt', 'цель'], ['dark', 'тьма'], ['strip', 'полоса'], ['wall', 'стена'], ['water', 'вода'], ...ITEM_T.map(t => ['item:' + t, TN[t]])];
+function edIcon(k) {
+  if (k.startsWith('item:')) return iconCv(k.slice(5));
+  const c = document.createElement('canvas'); c.width = 88; c.height = 68; const g = c.getContext('2d'); g.scale(.5, .5);
+  if (k === 'src') drawSource(g, { x: 70, y: 68, a: 0 });
+  if (k === 'dark') { g.fillStyle = '#050505'; g.beginPath(); g.arc(88, 68, 26, 0, 7); g.fill(); g.strokeStyle = 'rgba(232,230,225,.6)'; g.lineWidth = 2; g.stroke(); g.beginPath(); g.moveTo(76, 56); g.lineTo(100, 80); g.moveTo(100, 56); g.lineTo(76, 80); g.stroke(); }
+  if (k === 'tgt') { g.strokeStyle = '#e8e6e1'; g.lineWidth = 3; g.beginPath(); g.arc(88, 68, 26, 0, 7); g.stroke(); g.beginPath(); g.arc(88, 68, 6, 0, 7); g.fillStyle = '#d3170c'; g.fill(); }
+  if (k === 'wall') drawWall(g, [30, 68, 146, 68]);
+  if (k === 'strip') { g.strokeStyle = '#e8e6e1'; g.lineWidth = 2; g.strokeRect(24, 58, 128, 20); g.fillStyle = 'rgba(232,230,225,.4)'; for (let i = 0; i < 5; i++) g.fillRect(28 + i * 25.6, 62, 20, 12); }
+  if (k === 'water') { g.fillStyle = 'rgba(70,140,210,.35)'; g.fillRect(28, 40, 120, 60); g.strokeStyle = 'rgba(160,210,255,.8)'; g.lineWidth = 2; g.beginPath(); for (let x = 28; x <= 148; x += 4) g.lineTo(x, 40 + Math.sin(x * .3) * 3); g.stroke(); }
+  return c;
+}
+function buildPal() {
+  const p = $('#pal'); if (p.childElementCount) return;
+  for (const [k, n] of PAL) {
+    const b = document.createElement('button'); b.className = 'ti'; b.append(edIcon(k)); b.insertAdjacentHTML('beforeend', `<span>${n}</span>`);
+    b.onclick = () => addObj(k); p.appendChild(b);
+  }
+}
+function addObj(k) {
+  const cx_ = 300 + (Math.random() * 80 - 40) | 0, cy_ = 400 + (Math.random() * 80 - 40) | 0, r5 = v => Math.round(v / 5) * 5;
+  let o;
+  if (k === 'src') o = { k, x: 60, y: r5(cy_), a: 0, c: 'w' };
+  else if (k === 'tgt') o = { k, x: r5(cx_), y: r5(cy_), c: 'any', sharp: false };
+  else if (k === 'dark') o = { k: 'tgt', x: r5(cx_), y: r5(cy_), c: 'x', sharp: false };   // a darkness sensor: a target that must stay unlit
+  else if (k === 'wall') o = { k, x1: r5(cx_ - 100), y1: r5(cy_), x2: r5(cx_ + 100), y2: r5(cy_) };
+  else if (k === 'strip') o = { k, x1: r5(cx_ - 120), y1: r5(cy_), x2: r5(cx_ + 120), y2: r5(cy_), c: 'any' };
+  else if (k === 'water') o = { k, x0: 100, y0: 500, x1: 500, y1: 700, rip: 0 };
+  else { const t = k.slice(5); o = { k: 'item', t, x: r5(cx_), y: r5(cy_), a: DEF_A[t] }; }
+  E.objs.push(o); eSel = o; eGroup = null; edChanged();
+}
+// hit testing and handles
+const hasAng = o => o.k === 'src' || o.k === 'item';
+const handleR = o => o.k === 'item' && o.t === 'prism' ? 70 : 62;
+function segDist(p, x1, y1, x2, y2) { const vx = x2 - x1, vy = y2 - y1, l2 = vx * vx + vy * vy || 1, u = Math.max(0, Math.min(1, ((p.x - x1) * vx + (p.y - y1) * vy) / l2)); return Math.hypot(p.x - x1 - u * vx, p.y - y1 - u * vy); }
+/* Group selection: press on an empty spot and drag to draw a box; everything whose centre is inside gets selected.
+   The group can then be moved (drag any member), copied, turned around its centre and deleted. */
+let eGroup = null;
+const anchorOf = q => q.k === 'wall' || q.k === 'strip' ? [(q.x1 + q.x2) / 2, (q.y1 + q.y2) / 2] : q.k === 'water' ? [(q.x0 + q.x1) / 2, (q.y0 + q.y1) / 2] : [q.x, q.y];
+function hitObj(p) {
+  let best = null, bd = 1e9;
+  for (const q of E.objs) {
+    let d;
+    if (q.k === 'wall' || q.k === 'strip') d = segDist(p, q.x1, q.y1, q.x2, q.y2) < 16 ? 30 : 1e9;
+    else if (q.k === 'water') d = p.x > q.x0 && p.x < q.x1 && p.y > q.y0 && p.y < q.y1 ? 50 : 1e9;
+    else { d = Math.hypot(p.x - q.x, p.y - q.y); if (d > 48) d = 1e9; }
+    if (d < bd) { bd = d; best = q; }
+  }
+  return best;
+}
+function groupBox(G) { const P = G.flatMap(q => q.k === 'wall' || q.k === 'strip' ? [[q.x1, q.y1], [q.x2, q.y2]] : q.k === 'water' ? [[q.x0, q.y0], [q.x1, q.y1]] : [[q.x - 24, q.y - 24], [q.x + 24, q.y + 24]]); return [Math.min(...P.map(v => v[0])), Math.min(...P.map(v => v[1])), Math.max(...P.map(v => v[0])), Math.max(...P.map(v => v[1]))]; }
+function edDown(e, p) {
+  if (eGroup) {   // a press on a member (or inside the group's box) moves the whole group; elsewhere drops the group
+    const h = hitObj(p), B = groupBox(eGroup);
+    if ((h && eGroup.includes(h)) || (p.x > B[0] && p.x < B[2] && p.y > B[1] && p.y < B[3])) { drag = { mode: 'gmove', p0: p, s: JSON.parse(JSON.stringify(eGroup)) }; capture(e); return; }
+    eGroup = null;
+  }
+  const o = eSel;
+  if (o) {   // handles of the selected object first
+    if (hasAng(o)) { const a = o.a * Math.PI / 180, R = handleR(o); if (Math.hypot(p.x - o.x - Math.cos(a) * R, p.y - o.y - Math.sin(a) * R) < 26) { drag = { o, mode: 'rot', A: undetent(o.a), prev: Math.atan2(p.y - o.y, p.x - o.x) * 180 / Math.PI, lastA: o.a }; capture(e); return; } }
+    if (o.k === 'wall' || o.k === 'strip') for (const end of [1, 2]) if (Math.hypot(p.x - o['x' + end], p.y - o['y' + end]) < 22) { drag = { o, mode: 'end', end }; capture(e); return; }
+    if (o.k === 'water' && Math.hypot(p.x - o.x1, p.y - o.y1) < 26) { drag = { o, mode: 'size' }; capture(e); return; }
+  }
+  const best = hitObj(p);
+  eSel = best;
+  if (best) { drag = { o: best, mode: 'move', p0: p, s: JSON.parse(JSON.stringify(best)) }; capture(e); }
+  else { drag = { mode: 'box', p0: p, p1: p }; capture(e); }
+  edCtx(); ovDirty = true;
+}
+function edMove(p) {
+  if (drag.mode === 'box') { drag.p1 = p; ovDirty = true; return; }
+  if (drag.mode === 'gmove') {
+    const r = v => Math.round(v / EG) * EG, a0 = anchorOf(drag.s[0]);
+    let dx = r(a0[0] + p.x - drag.p0.x) - a0[0], dy = r(a0[1] + p.y - drag.p0.y) - a0[1];
+    const B = groupBox(drag.s); dx = Math.max(-B[0], Math.min(O.W - B[2], dx)); dy = Math.max(-B[1], Math.min(O.H - B[3], dy));   // the group stays on the field
+    eGroup.forEach((q, i) => shiftObj(q, drag.s[i], dx, dy));
+    L = edLevel(); edRev++; recompute(); return;
+  }
+  const o = drag.o, r5 = v => Math.round(v / EG) * EG, cl = (v, a, b) => Math.max(a, Math.min(b, v));
+  if (drag.mode === 'rot') o.a = clampA(o.k === 'src' ? { t: 'pa' } : o, turnBy(o, p));
+  else if (drag.mode === 'end') { o['x' + drag.end] = r5(cl(p.x, 0, O.W)); o['y' + drag.end] = r5(cl(p.y, 0, O.H)); }
+  else if (drag.mode === 'size') { o.x1 = r5(cl(Math.max(p.x, o.x0 + 30), 0, O.W - 1)); o.y1 = r5(cl(Math.max(p.y, o.y0 + 30), 0, O.H - 1)); }
+  else {
+    // the anchor (centre, a wall's first end, water's corner) lands on a grid node; the rest moves with it
+    const mx = p.x - drag.p0.x, my = p.y - drag.p0.y, s = drag.s;
+    if (o.k === 'wall' || o.k === 'strip') { const dx = r5(s.x1 + mx) - s.x1, dy = r5(s.y1 + my) - s.y1; o.x1 = s.x1 + dx; o.y1 = s.y1 + dy; o.x2 = s.x2 + dx; o.y2 = s.y2 + dy; }
+    else if (o.k === 'water') { const w = s.x1 - s.x0, h = s.y1 - s.y0; o.x0 = cl(r5(s.x0 + mx), 1, O.W - 1 - w); o.y0 = cl(r5(s.y0 + my), 1, O.H - 1 - h); o.x1 = o.x0 + w; o.y1 = o.y0 + h; }
+    else { o.x = cl(r5(s.x + mx), 15, O.W - 15); o.y = cl(r5(s.y + my), 15, O.H - 15); }
+  }
+  L = edLevel(); edRev++; recompute();
+}
+function shiftObj(q, s, dx, dy) {
+  if (q.k === 'wall' || q.k === 'strip') { q.x1 = s.x1 + dx; q.y1 = s.y1 + dy; q.x2 = s.x2 + dx; q.y2 = s.y2 + dy; }
+  else if (q.k === 'water') { q.x0 = s.x0 + dx; q.y0 = s.y0 + dy; q.x1 = s.x1 + dx; q.y1 = s.y1 + dy; }
+  else { q.x = s.x + dx; q.y = s.y + dy; }
+}
+function edUp() {   // end of a box: select what is inside
+  if (!drag || drag.mode !== 'box') return;
+  const a = drag.p0, b = drag.p1, x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y);
+  if (x1 - x0 < 12 && y1 - y0 < 12) { eGroup = null; eSel = null; return; }   // just a tap on an empty spot
+  const G = E.objs.filter(q => { const [x, y] = anchorOf(q); return x >= x0 && x <= x1 && y >= y0 && y <= y1; });
+  eGroup = G.length > 1 ? G : null; eSel = G.length === 1 ? G[0] : null;
+  if (G.length > 1) vib(10);
+}
+// turn the group around its centre (by d degrees); a 90° turn also turns water (swaps its sides)
+function turnGroup(d) {
+  const B = groupBox(eGroup), cx = Math.round((B[0] + B[2]) / 2 / 5) * 5, cy = Math.round((B[1] + B[3]) / 2 / 5) * 5, r = d * Math.PI / 180, c = Math.cos(r), sn = Math.sin(r);
+  const rot = (x, y) => [Math.round(cx + (x - cx) * c - (y - cy) * sn), Math.round(cy + (x - cx) * sn + (y - cy) * c)];
+  for (const q of eGroup) {
+    if (q.k === 'wall' || q.k === 'strip') { [q.x1, q.y1] = rot(q.x1, q.y1); [q.x2, q.y2] = rot(q.x2, q.y2); }
+    else if (q.k === 'water') { const [mx, my] = rot((q.x0 + q.x1) / 2, (q.y0 + q.y1) / 2); let w = q.x1 - q.x0, h = q.y1 - q.y0; if (Math.abs(d) % 180 === 90) [w, h] = [h, w]; q.x0 = Math.round(mx - w / 2); q.x1 = q.x0 + w; q.y0 = Math.round(my - h / 2); q.y1 = q.y0 + h; }
+    else { [q.x, q.y] = rot(q.x, q.y); if (hasAng(q)) q.a = clampA(q.k === 'src' ? { t: 'pa' } : q, q.a + d); if (q.k === 'tgt' && q.solid) q.a = (((q.a || 0) + d) % 360 + 360) % 360; }
+  }
+  const G = groupBox(eGroup), dx = G[0] < 0 ? -G[0] : G[2] > O.W ? O.W - G[2] : 0, dy = G[1] < 0 ? -G[1] : G[3] > O.H ? O.H - G[3] : 0;   // back onto the field
+  if (dx || dy) eGroup.forEach(q => shiftObj(q, JSON.parse(JSON.stringify(q)), dx, dy));
+}
+function drawEdSel(g) {
+  if (drag && drag.mode === 'box') {
+    const a = drag.p0, b = drag.p1; g.save(); g.fillStyle = 'rgba(211,23,12,.08)'; g.strokeStyle = '#d3170c'; g.lineWidth = 1.2; g.setLineDash([6, 4]);
+    g.fillRect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y)); g.strokeRect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y)); g.restore();
+  }
+  if (eGroup) {
+    const B = groupBox(eGroup); g.save(); g.strokeStyle = '#d3170c'; g.lineWidth = 1.2; g.setLineDash([6, 4]); g.strokeRect(B[0] - 6, B[1] - 6, B[2] - B[0] + 12, B[3] - B[1] + 12); g.setLineDash([]);
+    g.fillStyle = '#d3170c'; for (const q of eGroup) { const [x, y] = anchorOf(q); g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); }
+    g.restore(); return;
+  }
+  const o = eSel; if (!o) return;
+  g.save();
+  if (hasAng(o)) drawSel(g, { ...o, t: o.k === 'src' ? 'src' : o.t }, 0);
+  else if (o.k === 'tgt') { g.strokeStyle = '#d3170c'; g.setLineDash([4, 4]); g.lineWidth = 1.5; g.beginPath(); g.arc(o.x, o.y, 34, 0, 7); g.stroke(); }
+  else if (o.k === 'wall' || o.k === 'strip') { g.strokeStyle = '#d3170c'; g.lineWidth = 1; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(o.x1, o.y1); g.lineTo(o.x2, o.y2); g.stroke(); g.setLineDash([]); g.fillStyle = '#d3170c'; for (const e_ of [1, 2]) { g.beginPath(); g.arc(o['x' + e_], o['y' + e_], 10, 0, 7); g.fill(); } }
+  else if (o.k === 'water') { g.strokeStyle = '#d3170c'; g.setLineDash([4, 4]); g.strokeRect(o.x0, o.y0, o.x1 - o.x0, o.y1 - o.y0); g.setLineDash([]); g.fillStyle = '#d3170c'; g.fillRect(o.x1 - 10, o.y1 - 10, 20, 20); }
+  g.restore();
+}
+// buttons for the selected object
+function edCtx() {
+  const c = $('#ectx'), o = eSel; c.innerHTML = '';
+  const btn = (txt, fn, cls) => { const b = document.createElement('button'); b.textContent = txt; if (cls) b.className = cls; b.onclick = () => { fn(); edChanged(); }; c.appendChild(b); };
+  if (eGroup) {
+    c.insertAdjacentHTML('beforeend', `<div class="hintx">выбрано ${eGroup.length}</div>`);
+    btn('копия', () => { const cp = JSON.parse(JSON.stringify(eGroup)), B = groupBox(cp), sh = Math.max(EG, 20); const dx = B[2] + sh <= O.W ? sh : -sh, dy = B[3] + sh <= O.H ? sh : -sh; cp.forEach(q => shiftObj(q, JSON.parse(JSON.stringify(q)), dx, dy)); E.objs.push(...cp); eGroup = cp; });
+    btn('↺ 15°', () => turnGroup(-15)); btn('↻ 15°', () => turnGroup(15)); btn('↺ 90°', () => turnGroup(-90)); btn('↻ 90°', () => turnGroup(90));
+    btn('снять', () => { eGroup = null; });
+    btn('✕ все', () => { E.objs = E.objs.filter(q => !eGroup.includes(q)); eGroup = null; eSel = null; }, 'rd');
+    return;
+  }
+  if (!o) { c.innerHTML = '<div class="hintx">выбери предмет внизу или тапни по полю · проведи по пустому месту, чтобы выделить несколько</div>'; return; }
+  const turn = d => () => { o.a = clampA(o.k === 'src' ? { t: 'pa' } : o, Math.round((o.a + d) * 10) / 10); };
+  if (hasAng(o)) { btn('↺ 5°', turn(-5)); btn('−1°', turn(-1)); btn('+1°', turn(1)); btn('↻ 5°', turn(5)); }
+  if (o.k === 'src') {
+    btn(CN[o.c], () => { o.c = SRC_C[(SRC_C.indexOf(o.c) + 1) % SRC_C.length]; });
+    const SK = ['beam', 'laser', 'torch', 'lamp'], SKN = { beam: 'луч', laser: 'лазер', torch: 'фонарь', lamp: 'лампа' }, PW = [1, .5, .25];
+    btn(SKN[o.sk || 'beam'], () => { o.sk = SK[(SK.indexOf(o.sk || 'beam') + 1) % SK.length]; });
+    btn(Math.round((o.p || 1) * 100) + '%', () => { o.p = PW[(PW.indexOf(o.p || 1) + 1) % PW.length]; });
+  }
+  if (o.k === 'strip') btn('цвет: ' + CN[o.c], () => { o.c = TGT_C[(TGT_C.indexOf(o.c) + 1) % (TGT_C.length - 1)]; });
+  if (o.k === 'tgt') {
+    btn('цвет: ' + CN[o.c], () => { o.c = TGT_C[(TGT_C.indexOf(o.c) + 1) % TGT_C.length]; });
+    if (o.c !== 'x') {
+      btn(o.solid ? 'приёмник' : 'сквозная', () => { o.solid = !o.solid; });
+      if (o.solid) { const OP = [180, 90, 45, 10], ON = { 180: 'со всех сторон', 90: 'одна сторона', 45: 'четверть', 10: 'щель' }; btn(ON[o.open || 180], () => { o.open = OP[(OP.indexOf(o.open || 180) + 1) % OP.length]; }); if ((o.open || 180) < 180) { btn('↺ 15°', () => { o.a = (((o.a || 0) - 15) % 360 + 360) % 360; }); btn('↻ 15°', () => { o.a = ((o.a || 0) + 15) % 360; }); } }
+      btn(o.sharp ? 'фокус: да' : 'фокус: нет', () => { o.sharp = !o.sharp; }); const B = ['norm', 'bright', 'soft'], BN = { norm: 'обычная', bright: 'ярко', soft: 'мягко' }; btn(BN[o.b || 'norm'], () => { o.b = B[(B.indexOf(o.b || 'norm') + 1) % B.length]; ({ norm: [null, null], bright: [45, null], soft: [12, 35] })[o.b].forEach((v, k) => o[k ? 'hi' : 'lo'] = v); });
+      // exact limits in percent: the least light the target needs and (optionally) the most it may get
+      const def = (o.c === 'any' || o.c === 'w' || MIXB[o.c] || TINTB[o.c] ? O.NEED.any : O.NEED.col) * 100, lo = () => o.lo ?? def;
+      const st = (v, d) => Math.max(.5, Math.round((v + d) * 10) / 10), stepOf = (v, d) => Math.abs(d) === 1 && v + d < 10 && v + d > 0 ? d / 2 : d;
+      const br = () => c.insertAdjacentHTML('beforeend', '<i style="flex-basis:100%;height:0"></i>');
+      const row = (name, get, set) => { br(); for (const d of [-5, -1]) btn(d + '', () => set(st(get(), stepOf(get(), d)))); c.insertAdjacentHTML('beforeend', `<div class="hintx">${name}</div>`); for (const d of [1, 5]) btn('+' + d, () => set(st(get(), stepOf(get(), d)))); };
+      row('мин ' + lo() + '%', lo, v => { o.lo = Math.min(v, o.hi != null ? o.hi - .5 : 999); });
+      if (o.hi != null) { row('макс ' + o.hi + '%', () => o.hi, v => { o.hi = Math.max(v, lo() + .5); }); btn('без макс.', () => { o.hi = null; if (o.b === 'soft') o.b = 'norm'; }); }
+      else btn('+ макс.', () => { o.hi = Math.max(lo() * 3, lo() + 5); });
+    }
+  }
+  if (o.k === 'water') btn('рябь: ' + ['нет', 'слабая', 'средняя', 'сильная'][RIPS.indexOf(o.rip)], () => { o.rip = RIPS[(RIPS.indexOf(o.rip) + 1) % RIPS.length]; });
+  if (o.k === 'wall') c.insertAdjacentHTML('beforeend', '<div class="hintx">тяни красные концы</div>');
+  if (o.k === 'water') c.insertAdjacentHTML('beforeend', '<div class="hintx">угол — размер</div>');
+  btn('✕', () => { E.objs = E.objs.filter(q => q !== o); eSel = null; }, 'rd');
+}
+// what the player gets
+$('#etray').onclick = () => {
+  const rows = ITEM_T.map(t => `<div class="trow" data-t="${t}"><span class="ic"></span><span>${TN[t]}</span><button data-d="-1">−</button><b>${E.tray[t] || 0}</b><button data-d="1">+</button></div>`).join('');
+  modal(`<div class="red"></div><div class="mono">что получит игрок</div><h3>Лоток</h3>${rows}<div class="row"><button id="tok" class="pri">готово</button></div>`);
+  document.querySelectorAll('.trow').forEach(r => {
+    r.querySelector('.ic').replaceWith(iconCv(r.dataset.t));
+    r.querySelectorAll('button').forEach(b => b.onclick = () => { const t = r.dataset.t; E.tray[t] = Math.max(0, Math.min(9, (E.tray[t] || 0) + +b.dataset.d)); r.querySelector('b').textContent = E.tray[t]; });
+  });
+  $('#tok').onclick = () => { closeModal(); edChanged(); };
+};
+// play it yourself: only a level its author has solved can be saved
+$('#etest').onclick = () => {
+  const l = edLevel();
+  if (!l.sources.length) return toast('нужен хотя бы один источник');
+  if (!l.targets.filter(t => t.c !== 'x' || t.strip).length) return toast('нужна хотя бы одна цель');
+  if (O.evaluate(l, []).win) return toast('цели уже горят без предметов — так слишком просто');
+  E.name = $('#ename').value || 'без названия'; l.name = E.name;
+  kind = 'test'; play(l, 'проверка');
+};
+function testWon() {
+  E.ok = true; E.sol = items.map(o => ({ t: o.t, x: o.x, y: o.y, a: o.a })); storeDraft();
+  $('#wno').textContent = 'проверка пройдена';
+  $('#wtxt').textContent = 'уровень проходим — твоё решение станет подсказкой';
+  $('#wnext').style.display = ''; $('#wnext').textContent = 'в редактор →';
+  $('#win').classList.add('on'); vib([20, 40, 60]);
+}
+const wnextMain = $('#wnext').onclick;
+$('#wnext').onclick = () => { if (kind === 'test') { $('#win').classList.remove('on'); $('#wnext').textContent = 'дальше →'; openEditor(); } else wnextMain(); };
+$('#wmenu').onclick = () => { $('#win').classList.remove('on'); $('#wnext').textContent = 'дальше →'; if (kind === 'test') openEditor(); else menu(); };
+$('#esave').onclick = () => {
+  if (!E.ok) return;
+  const l = { ...edLevel(), id: E.id || 'm' + Date.now().toString(36) };
+  E.id = l.id;
+  if (E.idx !== undefined && my[E.idx] && my[E.idx].id === l.id) my[E.idx] = l; else { my.push(l); E.idx = my.length - 1; }
+  storeMy(); toast('сохранено в «мои уровни»');
+};
+
+/* ---------- hot reload ---------- */
+function snap() { try { window.claude?.hot?.snapshot?.({ li, scr: L ? 'game' : 'menu', items: L ? items.map(o => ({ t: o.t, x: o.x, y: o.y, a: o.a })) : [] }); } catch (e) {} }
+addEventListener('resize', () => { if (L) fit(); else hero(); });
+const toast = m => { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', 1800); };
+(async () => {
+  let st = null; try { st = await window.claude?.hot?.ready?.(); } catch (e) {}
+  if (document.fonts) await document.fonts.ready.catch(() => {});
+  if (st && st.scr === 'game' && LV[st.li]) start(st.li, st.items); else menu();
+})();
+</script>
+<script>
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  navigator.serviceWorker.register('sw.js').then(r => { r.update(); document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update(); }); });
+  let fresh = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (fresh) return; fresh = true;
+    const go = () => { if (document.getElementById('menu').classList.contains('on')) location.reload(); else setTimeout(go, 1500); }; go(); });
+}
+</script>
+</body>
+</html>
