@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.LUCH_V=window.LUCH_V||25;window.LUCH_BASE='https://raw.githubusercontent.com/Sad-Nes/luch-game/main/game/';</script>
+<head><script>window.LUCH_V=window.LUCH_V||26;window.LUCH_BASE='https://raw.githubusercontent.com/Sad-Nes/luch-game/main/game/';</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Луч</title>
@@ -769,7 +769,7 @@ const inWater = o => (L.fixed || []).some(w => w.t === 'water' && [[0, 0], ...Ar
 function endDrag(e) {
   if (trayPress) { const P = trayPress; trayPress = null; if (!P.scroll && e.type === 'pointerup') { takeFromTray(P.t, e); } }   // a tap without moving: same as before (item appears, can be placed)
   if (!drag) return;
-  if (mode === 'edit') { drag = null; edChanged(); return; }
+  if (mode === 'edit') { edUp(); drag = null; edChanged(); edCtx(); ovDirty = true; return; }
   const o = drag.o; drag = null; pending = true;
   if (O.onSensor(L, o)) { const q = pushOff(o, o.x, o.y); o.x = q.x; o.y = q.y; }
   if (!inField({ x: o.x, y: o.y }) || o.x < 20 || o.y < 20 || o.x > O.W - 20 || o.y > O.H - 20 || inWater(o)) { items = items.filter(x => x !== o); if (sel === o) sel = null; }
@@ -946,10 +946,10 @@ function edLevel() {   // editor objects -> level
 const storeDraft = () => { try { localStorage.setItem('luch-draft', JSON.stringify(E)); } catch (e) {} };
 function newLevel() {   // an unsaved draft is continued; otherwise a fresh field
   let d = null; try { d = JSON.parse(localStorage.getItem('luch-draft')); } catch (e) {}
-  E = d && !d.id && d.objs ? d : blank(); delete E.idx; eSel = null; openEditor();
+  E = d && !d.id && d.objs ? d : blank(); delete E.idx; eSel = null; eGroup = null; openEditor();
   if (E !== d) return; toast('продолжаю черновик');
 }
-function editLevel(i) { E = toEd(my[i]); E.idx = i; eSel = null; openEditor(); }
+function editLevel(i) { E = toEd(my[i]); E.idx = i; eSel = null; eGroup = null; openEditor(); }
 function openEditor() {
   mode = 'edit'; kind = 'edit'; items = []; sel = null; hint = false; drag = null;
   $('#ename').value = E.name; $('#estage').appendChild($('#stage'));
@@ -965,7 +965,7 @@ function edChanged(keepOk) {
 }
 $('#ename').addEventListener('input', () => { E.name = $('#ename').value; L.name = E.name; storeDraft(); });
 $('#eback').onclick = () => { mode = 'play'; menu(); };
-$('#enew').onclick = () => { if ($('#enew').dataset.sure) { delete $('#enew').dataset.sure; $('#enew').textContent = 'заново'; E = blank(); eSel = null; edChanged(); toast('пустое поле'); } else { $('#enew').dataset.sure = 1; $('#enew').textContent = 'точно?'; setTimeout(() => { delete $('#enew').dataset.sure; $('#enew').textContent = 'заново'; }, 2500); } };
+$('#enew').onclick = () => { if ($('#enew').dataset.sure) { delete $('#enew').dataset.sure; $('#enew').textContent = 'заново'; E = blank(); eSel = null; eGroup = null; edChanged(); toast('пустое поле'); } else { $('#enew').dataset.sure = 1; $('#enew').textContent = 'точно?'; setTimeout(() => { delete $('#enew').dataset.sure; $('#enew').textContent = 'заново'; }, 2500); } };
 // palette: tap a tile to put that thing in the middle of the field
 const PAL = [['src', 'источник'], ['tgt', 'цель'], ['dark', 'тьма'], ['strip', 'полоса'], ['wall', 'стена'], ['water', 'вода'], ...ITEM_T.map(t => ['item:' + t, TN[t]])];
 function edIcon(k) {
@@ -996,32 +996,55 @@ function addObj(k) {
   else if (k === 'strip') o = { k, x1: r5(cx_ - 120), y1: r5(cy_), x2: r5(cx_ + 120), y2: r5(cy_), c: 'any' };
   else if (k === 'water') o = { k, x0: 100, y0: 500, x1: 500, y1: 700, rip: 0 };
   else { const t = k.slice(5); o = { k: 'item', t, x: r5(cx_), y: r5(cy_), a: DEF_A[t] }; }
-  E.objs.push(o); eSel = o; edChanged();
+  E.objs.push(o); eSel = o; eGroup = null; edChanged();
 }
 // hit testing and handles
 const hasAng = o => o.k === 'src' || o.k === 'item';
 const handleR = o => o.k === 'item' && o.t === 'prism' ? 70 : 62;
 function segDist(p, x1, y1, x2, y2) { const vx = x2 - x1, vy = y2 - y1, l2 = vx * vx + vy * vy || 1, u = Math.max(0, Math.min(1, ((p.x - x1) * vx + (p.y - y1) * vy) / l2)); return Math.hypot(p.x - x1 - u * vx, p.y - y1 - u * vy); }
+/* Group selection: press on an empty spot and drag to draw a box; everything whose centre is inside gets selected.
+   The group can then be moved (drag any member), copied, turned around its centre and deleted. */
+let eGroup = null;
+const anchorOf = q => q.k === 'wall' || q.k === 'strip' ? [(q.x1 + q.x2) / 2, (q.y1 + q.y2) / 2] : q.k === 'water' ? [(q.x0 + q.x1) / 2, (q.y0 + q.y1) / 2] : [q.x, q.y];
+function hitObj(p) {
+  let best = null, bd = 1e9;
+  for (const q of E.objs) {
+    let d;
+    if (q.k === 'wall' || q.k === 'strip') d = segDist(p, q.x1, q.y1, q.x2, q.y2) < 16 ? 30 : 1e9;
+    else if (q.k === 'water') d = p.x > q.x0 && p.x < q.x1 && p.y > q.y0 && p.y < q.y1 ? 50 : 1e9;
+    else { d = Math.hypot(p.x - q.x, p.y - q.y); if (d > 48) d = 1e9; }
+    if (d < bd) { bd = d; best = q; }
+  }
+  return best;
+}
+function groupBox(G) { const P = G.flatMap(q => q.k === 'wall' || q.k === 'strip' ? [[q.x1, q.y1], [q.x2, q.y2]] : q.k === 'water' ? [[q.x0, q.y0], [q.x1, q.y1]] : [[q.x - 24, q.y - 24], [q.x + 24, q.y + 24]]); return [Math.min(...P.map(v => v[0])), Math.min(...P.map(v => v[1])), Math.max(...P.map(v => v[0])), Math.max(...P.map(v => v[1]))]; }
 function edDown(e, p) {
+  if (eGroup) {   // a press on a member (or inside the group's box) moves the whole group; elsewhere drops the group
+    const h = hitObj(p), B = groupBox(eGroup);
+    if ((h && eGroup.includes(h)) || (p.x > B[0] && p.x < B[2] && p.y > B[1] && p.y < B[3])) { drag = { mode: 'gmove', p0: p, s: JSON.parse(JSON.stringify(eGroup)) }; capture(e); return; }
+    eGroup = null;
+  }
   const o = eSel;
   if (o) {   // handles of the selected object first
     if (hasAng(o)) { const a = o.a * Math.PI / 180, R = handleR(o); if (Math.hypot(p.x - o.x - Math.cos(a) * R, p.y - o.y - Math.sin(a) * R) < 26) { drag = { o, mode: 'rot', A: undetent(o.a), prev: Math.atan2(p.y - o.y, p.x - o.x) * 180 / Math.PI, lastA: o.a }; capture(e); return; } }
     if (o.k === 'wall' || o.k === 'strip') for (const end of [1, 2]) if (Math.hypot(p.x - o['x' + end], p.y - o['y' + end]) < 22) { drag = { o, mode: 'end', end }; capture(e); return; }
     if (o.k === 'water' && Math.hypot(p.x - o.x1, p.y - o.y1) < 26) { drag = { o, mode: 'size' }; capture(e); return; }
   }
-  let best = null, bd = 1e9;
-  for (const q of E.objs) {
-    let d;
-    if (q.k === 'wall' || q.k === 'strip') d = segDist(p, q.x1, q.y1, q.x2, q.y2) < 16 ? 30 : 1e9;
-    else if (q.k === 'water') d = p.x > q.x0 && p.x < q.x1 && p.y > q.y0 && p.y < q.y1 ? 50 : 1e9;   // water loses to anything placed on it
-    else { d = Math.hypot(p.x - q.x, p.y - q.y); if (d > 48) d = 1e9; }
-    if (d < bd) { bd = d; best = q; }
-  }
+  const best = hitObj(p);
   eSel = best;
   if (best) { drag = { o: best, mode: 'move', p0: p, s: JSON.parse(JSON.stringify(best)) }; capture(e); }
+  else { drag = { mode: 'box', p0: p, p1: p }; capture(e); }
   edCtx(); ovDirty = true;
 }
 function edMove(p) {
+  if (drag.mode === 'box') { drag.p1 = p; ovDirty = true; return; }
+  if (drag.mode === 'gmove') {
+    const r = v => Math.round(v / EG) * EG, a0 = anchorOf(drag.s[0]);
+    let dx = r(a0[0] + p.x - drag.p0.x) - a0[0], dy = r(a0[1] + p.y - drag.p0.y) - a0[1];
+    const B = groupBox(drag.s); dx = Math.max(-B[0], Math.min(O.W - B[2], dx)); dy = Math.max(-B[1], Math.min(O.H - B[3], dy));   // the group stays on the field
+    eGroup.forEach((q, i) => shiftObj(q, drag.s[i], dx, dy));
+    L = edLevel(); edRev++; recompute(); return;
+  }
   const o = drag.o, r5 = v => Math.round(v / EG) * EG, cl = (v, a, b) => Math.max(a, Math.min(b, v));
   if (drag.mode === 'rot') o.a = clampA(o.k === 'src' ? { t: 'pa' } : o, turnBy(o, p));
   else if (drag.mode === 'end') { o['x' + drag.end] = r5(cl(p.x, 0, O.W)); o['y' + drag.end] = r5(cl(p.y, 0, O.H)); }
@@ -1035,7 +1058,41 @@ function edMove(p) {
   }
   L = edLevel(); edRev++; recompute();
 }
+function shiftObj(q, s, dx, dy) {
+  if (q.k === 'wall' || q.k === 'strip') { q.x1 = s.x1 + dx; q.y1 = s.y1 + dy; q.x2 = s.x2 + dx; q.y2 = s.y2 + dy; }
+  else if (q.k === 'water') { q.x0 = s.x0 + dx; q.y0 = s.y0 + dy; q.x1 = s.x1 + dx; q.y1 = s.y1 + dy; }
+  else { q.x = s.x + dx; q.y = s.y + dy; }
+}
+function edUp() {   // end of a box: select what is inside
+  if (!drag || drag.mode !== 'box') return;
+  const a = drag.p0, b = drag.p1, x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y);
+  if (x1 - x0 < 12 && y1 - y0 < 12) { eGroup = null; eSel = null; return; }   // just a tap on an empty spot
+  const G = E.objs.filter(q => { const [x, y] = anchorOf(q); return x >= x0 && x <= x1 && y >= y0 && y <= y1; });
+  eGroup = G.length > 1 ? G : null; eSel = G.length === 1 ? G[0] : null;
+  if (G.length > 1) vib(10);
+}
+// turn the group around its centre (by d degrees); a 90° turn also turns water (swaps its sides)
+function turnGroup(d) {
+  const B = groupBox(eGroup), cx = Math.round((B[0] + B[2]) / 2 / 5) * 5, cy = Math.round((B[1] + B[3]) / 2 / 5) * 5, r = d * Math.PI / 180, c = Math.cos(r), sn = Math.sin(r);
+  const rot = (x, y) => [Math.round(cx + (x - cx) * c - (y - cy) * sn), Math.round(cy + (x - cx) * sn + (y - cy) * c)];
+  for (const q of eGroup) {
+    if (q.k === 'wall' || q.k === 'strip') { [q.x1, q.y1] = rot(q.x1, q.y1); [q.x2, q.y2] = rot(q.x2, q.y2); }
+    else if (q.k === 'water') { const [mx, my] = rot((q.x0 + q.x1) / 2, (q.y0 + q.y1) / 2); let w = q.x1 - q.x0, h = q.y1 - q.y0; if (Math.abs(d) % 180 === 90) [w, h] = [h, w]; q.x0 = Math.round(mx - w / 2); q.x1 = q.x0 + w; q.y0 = Math.round(my - h / 2); q.y1 = q.y0 + h; }
+    else { [q.x, q.y] = rot(q.x, q.y); if (hasAng(q)) q.a = clampA(q.k === 'src' ? { t: 'pa' } : q, q.a + d); if (q.k === 'tgt' && q.solid) q.a = (((q.a || 0) + d) % 360 + 360) % 360; }
+  }
+  const G = groupBox(eGroup), dx = G[0] < 0 ? -G[0] : G[2] > O.W ? O.W - G[2] : 0, dy = G[1] < 0 ? -G[1] : G[3] > O.H ? O.H - G[3] : 0;   // back onto the field
+  if (dx || dy) eGroup.forEach(q => shiftObj(q, JSON.parse(JSON.stringify(q)), dx, dy));
+}
 function drawEdSel(g) {
+  if (drag && drag.mode === 'box') {
+    const a = drag.p0, b = drag.p1; g.save(); g.fillStyle = 'rgba(211,23,12,.08)'; g.strokeStyle = '#d3170c'; g.lineWidth = 1.2; g.setLineDash([6, 4]);
+    g.fillRect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y)); g.strokeRect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y)); g.restore();
+  }
+  if (eGroup) {
+    const B = groupBox(eGroup); g.save(); g.strokeStyle = '#d3170c'; g.lineWidth = 1.2; g.setLineDash([6, 4]); g.strokeRect(B[0] - 6, B[1] - 6, B[2] - B[0] + 12, B[3] - B[1] + 12); g.setLineDash([]);
+    g.fillStyle = '#d3170c'; for (const q of eGroup) { const [x, y] = anchorOf(q); g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); }
+    g.restore(); return;
+  }
   const o = eSel; if (!o) return;
   g.save();
   if (hasAng(o)) drawSel(g, { ...o, t: o.k === 'src' ? 'src' : o.t }, 0);
@@ -1048,7 +1105,15 @@ function drawEdSel(g) {
 function edCtx() {
   const c = $('#ectx'), o = eSel; c.innerHTML = '';
   const btn = (txt, fn, cls) => { const b = document.createElement('button'); b.textContent = txt; if (cls) b.className = cls; b.onclick = () => { fn(); edChanged(); }; c.appendChild(b); };
-  if (!o) { c.innerHTML = '<div class="hintx">выбери предмет внизу или тапни по полю</div>'; return; }
+  if (eGroup) {
+    c.insertAdjacentHTML('beforeend', `<div class="hintx">выбрано ${eGroup.length}</div>`);
+    btn('копия', () => { const cp = JSON.parse(JSON.stringify(eGroup)), B = groupBox(cp), sh = Math.max(EG, 20); const dx = B[2] + sh <= O.W ? sh : -sh, dy = B[3] + sh <= O.H ? sh : -sh; cp.forEach(q => shiftObj(q, JSON.parse(JSON.stringify(q)), dx, dy)); E.objs.push(...cp); eGroup = cp; });
+    btn('↺ 15°', () => turnGroup(-15)); btn('↻ 15°', () => turnGroup(15)); btn('↺ 90°', () => turnGroup(-90)); btn('↻ 90°', () => turnGroup(90));
+    btn('снять', () => { eGroup = null; });
+    btn('✕ все', () => { E.objs = E.objs.filter(q => !eGroup.includes(q)); eGroup = null; eSel = null; }, 'rd');
+    return;
+  }
+  if (!o) { c.innerHTML = '<div class="hintx">выбери предмет внизу или тапни по полю · проведи по пустому месту, чтобы выделить несколько</div>'; return; }
   const turn = d => () => { o.a = clampA(o.k === 'src' ? { t: 'pa' } : o, Math.round((o.a + d) * 10) / 10); };
   if (hasAng(o)) { btn('↺ 5°', turn(-5)); btn('−1°', turn(-1)); btn('+1°', turn(1)); btn('↻ 5°', turn(5)); }
   if (o.k === 'src') {
