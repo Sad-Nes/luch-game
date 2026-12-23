@@ -509,10 +509,12 @@
   const NEED = { any: .12, col: .25, conc: .8, dark: .03 };
   // mixed colours: light of two bands together (additive mixing), with little of the third
   const MIX = { y: ['r', 'g'], m: ['r', 'b'], cy: ['g', 'b'] };
+  // pale colours: white mixed with one colour (pink = white + red, light blue = white + blue, light green = white + green)
+  const TINT = { pk: 'r', lb: 'b', lg: 'g' };
   function judge(T, m) {
     const r = judge0(T, m);
     if (T.max && r.colOk && r.P > 0) {   // "soft light": the power must also stay under a ceiling
-      const power = T.c === 'any' || T.c === 'w' || MIX[T.c] ? m.P : m[T.c] / SHARE[T.c];
+      const power = T.c === 'any' || T.c === 'w' || MIX[T.c] || TINT[T.c] ? m.P : m[T.c] / SHARE[T.c];
       r.over = power > T.max; if (r.over) r.ok = false; r.margin = Math.min(r.margin, T.max / Math.max(power, 1e-9)); r.pw = power;
     }
     return r;
@@ -520,6 +522,13 @@
   function judge0(T, m) {
     if (T.c === 'x') {   // a "darkness" sensor: no light may reach it
       const P = m.P; return { ok: P < NEED.dark, level: Math.min(1, P / NEED.dark), margin: P > 0 ? NEED.dark / P : 9, colOk: true, sharpOk: true, conc: 0, P, dom: null, white: false, lit: P >= NEED.dark };
+    }
+    if (TINT[T.c]) {   // a pale colour = white light with extra of one colour: all three bands present, one clearly ahead
+      const c = TINT[T.c], P = m.P, fr = q => P > 0 ? m[q] / P : 0, others = ['r', 'g', 'b'].filter(q => q !== c);
+      const lacksWhite = others.find(q => fr(q) < .07), weak = fr(c) < SHARE[c] + .12;
+      const colOk = !lacksWhite && !weak, missing = lacksWhite ? 'w' : weak ? c : null;
+      const dom = P > .004 ? ['r', 'g', 'b'].reduce((x, q) => m[q] > m[x] ? q : x, 'r') : null, nd = T.need || NEED.any;
+      return { ok: colOk && P >= nd, level: Math.min(1, P / nd), margin: P / nd, colOk, sharpOk: true, conc: 0, P, dom, white: false, missing, pw: P };
     }
     if (MIX[T.c]) {
       const P = m.P, fr = c => P > 0 ? m[c] / P : 0, [a, b] = MIX[T.c], other = ['r', 'g', 'b'].find(c => c !== a && c !== b);
@@ -576,7 +585,7 @@
     res.win = res.status.length > 0 && res.status.every(s => s.ok);
     return res;
   }
-  const COL = { w: '#fff3df', r: '#ff4a3a', g: '#3ae374', b: '#3d7bff', y: '#ffd83a', m: '#ff4fd8', cy: '#3de6ff', x: '#77746f' };
-  const api = { NEED, itemDist, onSensor, blockers, overlap, outline, views, QUALITY, POL_R, GATHER_R, BALL_R, SPH_R, isPortal, PAIR, inPoly, W, H, COL, SEG, GLW, trace, evaluate, segOf, prismPts, polyPts, isFilter, lensShape, build, nGlass, lamRGB };
+  const COL = { w: '#fff3df', r: '#ff4a3a', g: '#3ae374', b: '#3d7bff', y: '#ffd83a', m: '#ff4fd8', cy: '#3de6ff', pk: '#ff9cbc', lb: '#a6d4ff', lg: '#a8ffa0', x: '#77746f' };
+  const api = { TINT, NEED, itemDist, onSensor, blockers, overlap, outline, views, QUALITY, POL_R, GATHER_R, BALL_R, SPH_R, isPortal, PAIR, inPoly, W, H, COL, SEG, GLW, trace, evaluate, segOf, prismPts, polyPts, isFilter, lensShape, build, nGlass, lamRGB };
   if (typeof module !== 'undefined') module.exports = api; else root.Optics = api;
 })(this);

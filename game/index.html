@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.LUCH_V=window.LUCH_V||28;window.LUCH_BASE='https://raw.githubusercontent.com/Sad-Nes/luch-game/main/game/';</script>
+<head><script>window.LUCH_V=window.LUCH_V||29;window.LUCH_BASE='https://raw.githubusercontent.com/Sad-Nes/luch-game/main/game/';</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Луч</title>
@@ -163,8 +163,9 @@ button.off{opacity:.3;pointer-events:none}
 <script src="levels.js"></script>
 <script>
 const O = Optics, LV = window.LEVELS, $ = s => document.querySelector(s);
-const CN = { w: 'белый', r: 'красный', g: 'зелёный', b: 'синий', any: 'любой', y: 'жёлтый', m: 'пурпурный', cy: 'голубой', x: 'тьма' };
+const CN = { w: 'белый', r: 'красный', g: 'зелёный', b: 'синий', any: 'любой', y: 'жёлтый', m: 'пурпурный', cy: 'голубой', pk: 'розовый', lb: 'светло-синий', lg: 'светло-зелёный', x: 'тьма' };
 const MIXB = { y: ['r', 'g'], m: ['r', 'b'], cy: ['g', 'b'] };
+const TINTB = { pk: ['w', 'r'], lb: ['w', 'b'], lg: ['w', 'g'] };   // pale colours: white + one colour
 const TN = { gth: 'собиратель', scr: 'заслонка', ball: 'шар-заслонка', sph: 'стеклянный шар', pol: 'поляризатор', frost: 'матовое стекло', pa: 'портал A', pb: 'портал B', qa: 'портал C', qb: 'портал D', mirror: 'зеркало', cx: 'собир. линза', cc: 'рассеив. линза', prism: 'призма', rprism: 'прямая призма', split: 'делитель', fr: 'фильтр R', fg: 'фильтр G', fb: 'фильтр B' };
 const DEF_A = { gth: 0, scr: 90, ball: 0, sph: 0, pol: 0, frost: 90, pa: 90, pb: 90, qa: 90, qb: 90, mirror: 45, cx: 90, cc: 90, prism: 0, rprism: 0, split: 135, fr: 90, fg: 90, fb: 90 };
 const PERIOD = { gth: 360, scr: 180, ball: 360, sph: 360, pol: 180, frost: 180, pa: 360, pb: 360, qa: 360, qb: 360, mirror: 180, cx: 180, cc: 180, prism: 120, rprism: 360, split: 180, fr: 180, fg: 180, fb: 180 };
@@ -415,7 +416,7 @@ function drawSource(g, s) {
 }
 const OPEN_N = { 180: '', 90: ' · С ОДНОЙ СТОРОНЫ', 45: ' · ЧЕТВЕРТЬ', 10: ' · ЩЕЛЬ' };
 const pct = v => { const x = v * 100; return (x < 10 ? Math.round(x * 10) / 10 : Math.round(x)) + '%'; };
-const needOf = tg => tg.need || (tg.c === 'any' || tg.c === 'w' || MIXB[tg.c] ? O.NEED.any : O.NEED.col);
+const needOf = tg => tg.need || (tg.c === 'any' || tg.c === 'w' || MIXB[tg.c] || TINTB[tg.c] ? O.NEED.any : O.NEED.col);
 const tgTag = tg => (tg.solid ? ' · ПРИЁМНИК' + (OPEN_N[tg.open || 180] ?? '') : '') + (tg.strip ? ' · ПОЛОСА' : tg.max ? ' · МЯГКО ' + pct(needOf(tg)) + '–' + pct(tg.max) : tg.r && tg.r < 20 ? ' · ЯРКО' : '');
 function drawStrip(g, tg, st, ti, t) {   // a long target lit point by point
   const [x1, y1, x2, y2] = tg.strip, c = COL[tg.c], L_ = Math.hypot(x2 - x1, y2 - y1), a = Math.atan2(y2 - y1, x2 - x1);
@@ -435,8 +436,8 @@ function drawTarget(g, tg, st, t, ti) {
   if (tg.strip) return drawStrip(g, tg, st, ti, t);
   if (tg.c === 'x') return drawDark(g, tg, st, t);
   g.save(); g.translate(tg.x, tg.y);
-  if (MIXB[tg.c]) {   // mixed colour: the ring shows its two parts
-    const [a, b] = MIXB[tg.c]; g.lineWidth = 3; g.globalAlpha = .9;
+  if (MIXB[tg.c] || TINTB[tg.c]) {   // mixed colour: the ring shows its two parts
+    const [a, b] = MIXB[tg.c] || TINTB[tg.c]; g.lineWidth = 3; g.globalAlpha = .9;
     g.strokeStyle = COL[a]; g.beginPath(); g.arc(0, 0, r - 5, Math.PI / 2, Math.PI * 1.5); g.stroke();
     g.strokeStyle = COL[b]; g.beginPath(); g.arc(0, 0, r - 5, -Math.PI / 2, Math.PI / 2); g.stroke(); g.globalAlpha = 1;
   }
@@ -465,7 +466,7 @@ function drawTarget(g, tg, st, t, ti) {
   g.fillText(CN[tg.c].toUpperCase() + (tg.sharp ? ' · ФОКУС' : '') + tgTag(tg), 0, ty);
   let why = '';
   if (st.over) why = 'слишком ярко';
-  else if (!st.ok && st.P > .004) why = !st.colOk ? (tg.c === 'w' ? 'свет не белый' : MIXB[tg.c] ? (st.missing && st.missing[0] === '-' ? 'лишний ' + CN[st.missing.slice(1)] : 'нужен ' + CN[st.missing]) : 'цвет: ' + CN[st.dom]) : !st.sharpOk ? 'луч размыт' : 'мало света ' + Math.round(st.level * 100) + '%';
+  else if (!st.ok && st.P > .004) why = !st.colOk ? (tg.c === 'w' ? 'свет не белый' : TINTB[tg.c] ? (st.missing === 'w' ? 'нужен белый' : 'мало: ' + CN[TINTB[tg.c][1]]) : MIXB[tg.c] ? (st.missing && st.missing[0] === '-' ? 'лишний ' + CN[st.missing.slice(1)] : 'нужен ' + CN[st.missing]) : 'цвет: ' + CN[st.dom]) : !st.sharpOk ? 'луч размыт' : 'мало света ' + Math.round(st.level * 100) + '%';
   // how much light arrives now: always on soft targets, on every target in the editor and in own levels (to tune the limits)
   if (!tg.strip && (tg.max || kind !== 'main') && st.pw !== undefined) why = 'сейчас ' + pct(st.pw) + ' · нужно ' + (tg.max ? pct(needOf(tg)) + '–' + pct(tg.max) : 'от ' + pct(needOf(tg))) + (why && why !== 'слишком ярко' && !why.startsWith('мало') ? ' · ' + why : '');
   if (why) { g.globalAlpha = .6; g.font = '400 9px "JetBrains Mono",monospace'; g.fillText(why.toUpperCase(), 0, ty + 13); }
@@ -920,7 +921,7 @@ function setGrid(g) { EG = g; try { localStorage.setItem('luch-grid', g); } catc
 $('#egrid').onclick = () => { setGrid(GRIDS[(GRIDS.indexOf(EG) + 1) % GRIDS.length]); toast(EG === 5 ? 'сетка мелкая (5)' : 'сетка ' + EG + ': всё встаёт на её узлы'); };
 setTimeout(() => setGrid(EG));
 const ITEM_T = ['gth', 'scr', 'ball', 'sph', 'pol', 'frost', 'mirror', 'cx', 'cc', 'prism', 'rprism', 'split', 'fr', 'fg', 'fb', 'pa', 'pb', 'qa', 'qb'];
-const SRC_C = ['w', 'r', 'g', 'b'], TGT_C = ['any', 'w', 'r', 'g', 'b', 'y', 'm', 'cy', 'x'], RIPS = [0, .08, .2, .35];
+const SRC_C = ['w', 'r', 'g', 'b'], TGT_C = ['any', 'w', 'r', 'g', 'b', 'y', 'm', 'cy', 'pk', 'lb', 'lg', 'x'], RIPS = [0, .08, .2, .35];
 const blank = () => ({ name: 'мой уровень', objs: [{ k: 'src', x: 60, y: 400, a: 0, c: 'w' }, { k: 'tgt', x: 520, y: 400, c: 'any', sharp: false }], tray: { mirror: 2 }, ok: false, sol: null, id: null });
 function toEd(l) {   // a saved level back into editor objects
   const o = [];
@@ -1134,7 +1135,7 @@ function edCtx() {
       if (o.solid) { const OP = [180, 90, 45, 10], ON = { 180: 'со всех сторон', 90: 'одна сторона', 45: 'четверть', 10: 'щель' }; btn(ON[o.open || 180], () => { o.open = OP[(OP.indexOf(o.open || 180) + 1) % OP.length]; }); if ((o.open || 180) < 180) { btn('↺ 15°', () => { o.a = (((o.a || 0) - 15) % 360 + 360) % 360; }); btn('↻ 15°', () => { o.a = ((o.a || 0) + 15) % 360; }); } }
       btn(o.sharp ? 'фокус: да' : 'фокус: нет', () => { o.sharp = !o.sharp; }); const B = ['norm', 'bright', 'soft'], BN = { norm: 'обычная', bright: 'ярко', soft: 'мягко' }; btn(BN[o.b || 'norm'], () => { o.b = B[(B.indexOf(o.b || 'norm') + 1) % B.length]; ({ norm: [null, null], bright: [45, null], soft: [12, 35] })[o.b].forEach((v, k) => o[k ? 'hi' : 'lo'] = v); });
       // exact limits in percent: the least light the target needs and (optionally) the most it may get
-      const def = (o.c === 'any' || o.c === 'w' || MIXB[o.c] ? O.NEED.any : O.NEED.col) * 100, lo = () => o.lo ?? def;
+      const def = (o.c === 'any' || o.c === 'w' || MIXB[o.c] || TINTB[o.c] ? O.NEED.any : O.NEED.col) * 100, lo = () => o.lo ?? def;
       const st = (v, d) => Math.max(.5, Math.round((v + d) * 10) / 10), stepOf = (v, d) => Math.abs(d) === 1 && v + d < 10 && v + d > 0 ? d / 2 : d;
       const br = () => c.insertAdjacentHTML('beforeend', '<i style="flex-basis:100%;height:0"></i>');
       const row = (name, get, set) => { br(); for (const d of [-5, -1]) btn(d + '', () => set(st(get(), stepOf(get(), d)))); c.insertAdjacentHTML('beforeend', `<div class="hintx">${name}</div>`); for (const d of [1, 5]) btn('+' + d, () => set(st(get(), stepOf(get(), d)))); };
