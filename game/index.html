@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.LUCH_V=window.LUCH_V||26;window.LUCH_BASE='https://raw.githubusercontent.com/Sad-Nes/luch-game/main/game/';</script>
+<head><script>window.LUCH_V=window.LUCH_V||27;window.LUCH_BASE='https://raw.githubusercontent.com/Sad-Nes/luch-game/main/game/';</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Луч</title>
@@ -748,15 +748,19 @@ window.addEventListener('pointermove', e => {
   const p = toField(e), o = drag.o;
   if (mode === 'edit') return edMove(p);
   if (drag.mode === 'move') { const q = pushOff(o, Math.round((p.x + drag.dx) / 5) * 5, Math.round((p.y + drag.dy) / 5) * 5); o.x = q.x; o.y = q.y; }
-  else { const a0 = o.a; o.a = clampA(o, turnBy(o, p)); if (O.onSensor(L, o)) o.a = a0; }   // turning cannot swing it into a sensor
+  else { const a0 = o.a; o.a = clampA(o, turnBy(o, p)); if (blocked(o, o)) o.a = a0; }   // turning cannot swing it into a sensor
   recompute();
 });
 /* Darkness sensors are solid for items: a dragged item stops against one and slides around it
    (pushed straight out from the sensor's centre, step by step, until it no longer touches it). */
+// other bodies an item cannot overlap: the items already placed and the fixed ones (not water)
+const solids = o => [...(L.fixed || []).filter(q => q.t !== 'water'), ...items.filter(q => q !== o)];
+const blocked = (o, t) => O.onSensor(L, t) || solids(o).some(q => O.overlap(t, q));
 function pushOff(o, x, y) {
   const t = { ...o, x, y };
-  for (let k = 0; k < 60 && O.onSensor(L, t); k++) {
-    const T = O.blockers(L).find(b => O.itemDist(t, b.x, b.y) < b.r);
+  for (let k = 0; k < 60 && blocked(o, t); k++) {
+    const q = solids(o).find(q => O.overlap(t, q));
+    const T = q ? { x: q.x, y: q.y } : O.blockers(L).find(b => O.itemDist(t, b.x, b.y) < b.r);
     // push out on the side the item came from, so it cannot pass through the sensor
     let dx = t.x - T.x, dy = t.y - T.y, d = Math.hypot(dx, dy); const ox = o.x - T.x, oy = o.y - T.y;
     if (d < .5 || dx * ox + dy * oy < 0) { dx = ox; dy = oy; d = Math.hypot(dx, dy); if (d < .5) { dx = 0; dy = -1; d = 1; } }
@@ -771,12 +775,12 @@ function endDrag(e) {
   if (!drag) return;
   if (mode === 'edit') { edUp(); drag = null; edChanged(); edCtx(); ovDirty = true; return; }
   const o = drag.o; drag = null; pending = true;
-  if (O.onSensor(L, o)) { const q = pushOff(o, o.x, o.y); o.x = q.x; o.y = q.y; }
+  if (blocked(o, o)) { const q = pushOff(o, o.x, o.y); o.x = q.x; o.y = q.y; }
   if (!inField({ x: o.x, y: o.y }) || o.x < 20 || o.y < 20 || o.x > O.W - 20 || o.y > O.H - 20 || inWater(o)) { items = items.filter(x => x !== o); if (sel === o) sel = null; }
   updTray(); recompute();
 }
 window.addEventListener('pointerup', endDrag); window.addEventListener('pointercancel', endDrag);
-const rotBy = d => () => { if (!sel) return; const a0 = sel.a; sel.a = clampA(sel, Math.round((sel.a + d) * 10) / 10); if (O.onSensor(L, sel)) { sel.a = a0; toast('упирается'); } recompute(); };
+const rotBy = d => () => { if (!sel) return; const a0 = sel.a; sel.a = clampA(sel, Math.round((sel.a + d) * 10) / 10); if (blocked(sel, sel)) { sel.a = a0; toast('упирается'); } recompute(); };
 $('#rl').onclick = rotBy(-5); $('#rl1').onclick = rotBy(-1); $('#rr1').onclick = rotBy(1); $('#rr').onclick = rotBy(5);
 $('#del').onclick = () => { items = items.filter(x => x !== sel); sel = null; updTray(); recompute(); };
 $('#reset').onclick = () => { items = []; sel = null; hint = false; updTray(); recompute(); };

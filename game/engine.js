@@ -180,6 +180,16 @@
     return Math.max(0, segD(ax, ay, bx, by) - th);
   }
   // true if the item stands on a darkness sensor
+  // points around an item's body (and its centre): two items overlap if any point of one lies in the other
+  function outline(o) {
+    const R = { ball: BALL_R, sph: SPH_R, gth: GATHER_R, pol: POL_R }[o.t], P = [[o.x, o.y]];
+    if (R) { for (let k = 0; k < 16; k++) P.push([o.x + Math.cos(k * Math.PI / 8) * R, o.y + Math.sin(k * Math.PI / 8) * R]); return P; }
+    if (o.t === 'prism' || o.t === 'rprism') { const Q = polyPts(o); Q.forEach((a, i) => { const b = Q[(i + 1) % Q.length]; for (let u = 0; u < 1; u += .25) P.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]); }); return P; }
+    const h = o.t === 'cx' || o.t === 'cc' ? LENS.half : (o.len || ITEM_LEN[o.t] || 90) / 2;
+    for (let u = -h; u <= h + .1; u += h / 4) P.push(local(o, u, 0));
+    return P;
+  }
+  const overlap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < 140 && (outline(a).some(p => itemDist(b, p[0], p[1]) < 1.5) || outline(b).some(p => itemDist(a, p[0], p[1]) < 1.5));
   // items may not stand on a darkness sensor, nor on a light source (covering a lamp to switch it off is not a move)
   const SRC_R = 16;
   const blockers = level => [...(level.targets || []).filter(T => T.c === 'x' && !T.strip).map(T => ({ x: T.x, y: T.y, r: (T.r || 24) + 2 })), ...(level.sources || []).map(s => ({ x: s.x, y: s.y, r: SRC_R }))];
@@ -567,6 +577,6 @@
     return res;
   }
   const COL = { w: '#fff3df', r: '#ff4a3a', g: '#3ae374', b: '#3d7bff', y: '#ffd83a', m: '#ff4fd8', cy: '#3de6ff', x: '#77746f' };
-  const api = { NEED, itemDist, onSensor, blockers, views, QUALITY, POL_R, GATHER_R, BALL_R, SPH_R, isPortal, PAIR, inPoly, W, H, COL, SEG, GLW, trace, evaluate, segOf, prismPts, polyPts, isFilter, lensShape, build, nGlass, lamRGB };
+  const api = { NEED, itemDist, onSensor, blockers, overlap, outline, views, QUALITY, POL_R, GATHER_R, BALL_R, SPH_R, isPortal, PAIR, inPoly, W, H, COL, SEG, GLW, trace, evaluate, segOf, prismPts, polyPts, isFilter, lensShape, build, nGlass, lamRGB };
   if (typeof module !== 'undefined') module.exports = api; else root.Optics = api;
 })(this);
