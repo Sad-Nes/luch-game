@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.LUCH_V=window.LUCH_V||33;window.LUCH_BASE='https://raw.githubusercontent.com/Sad-Nes/luch-game/main/game/';</script>
+<head><script>window.LUCH_V=window.LUCH_V||34;window.LUCH_BASE='https://raw.githubusercontent.com/Sad-Nes/luch-game/main/game/';</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Луч</title>
@@ -788,8 +788,8 @@ function pushOff(o, x, y) {
   }
   return { x: Math.round(t.x), y: Math.round(t.y) };
 }
-// items cannot be put into water: test the centre and a ring around it
-const inWater = o => (L.fixed || []).some(w => w.t === 'water' && [[0, 0], ...Array.from({ length: 12 }, (_, k) => [Math.cos(k * .5236) * 42, Math.sin(k * .5236) * 42])].some(([dx, dy]) => O.inPoly(w.pts, o.x + dx, o.y + dy)));
+// items cannot be put into water: only the item's own shape counts (an item right next to the water, or below it, is fine)
+const inWater = o => (L.fixed || []).some(w => w.t === 'water' && O.outline(o).some(([x, y]) => O.inPoly(w.pts, x, y)));
 function endDrag(e) {
   if (trayPress) { const P = trayPress; trayPress = null; if (!P.scroll && e.type === 'pointerup') { takeFromTray(P.t, e); } }   // a tap without moving: same as before (item appears, can be placed)
   if (!drag) return;
