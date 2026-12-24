@@ -60,6 +60,10 @@ button{font:inherit;color:inherit;background:none;border:1px solid var(--line);c
 .ctl .dis{opacity:.25;pointer-events:none}
 #win{position:fixed;inset:0;background:rgba(8,8,8,.86);display:none;align-items:center;justify-content:center;z-index:5}
 #win.on{display:flex}
+.card .look{width:100%;margin-top:10px;background:none;border:1px solid var(--line);color:var(--dim);padding:12px;font:400 12px var(--M);letter-spacing:.18em;text-transform:uppercase}
+#wback{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);display:none;z-index:6;background:var(--bg);border:1px solid var(--ink);color:var(--ink);padding:14px 22px;font:700 13px var(--M);letter-spacing:.16em;text-transform:uppercase}
+#wback.on{display:block}
+#game.looking .tray,#game.looking .ctl{visibility:hidden}   /* looking at a solved level: only the field */
 .card{width:min(86vw,360px);border:1px solid var(--ink);padding:22px 20px;background:var(--bg);position:relative}
 .card h3{font:700 64px/.85 var(--H);text-transform:uppercase;margin:12px 0 4px}
 .card .serif{font-size:22px;color:#cfccc5}
@@ -156,7 +160,8 @@ button.off{opacity:.3;pointer-events:none}
 <div id="toast"></div>
 
 <div id="win"><div class="card"><div class="red"></div><div class="mono" id="wno">опыт 01 — завершён</div><h3>Есть<br>свет</h3><div class="serif" id="wtxt">луч достиг цели</div>
-<div class="row"><button id="wmenu">опыты</button><button id="wnext" class="pri">дальше →</button></div></div></div>
+<div class="row"><button id="wmenu">опыты</button><button id="wnext" class="pri">дальше →</button></div><button id="wlook" class="look">посмотреть решение</button></div></div>
+<button id="wback">← к итогам</button>
 
 <script src="engine.js"></script>
 <script src="light.js"></script>
@@ -743,6 +748,7 @@ function turn(o, raw, fine) {
   return a;
 }
 cv.addEventListener('pointerdown', e => {
+  if (looking) return;   // looking at the finished solution: the field is read-only
   e.preventDefault(); const p = toField(e);
   if (mode === 'edit') return edDown(e, p);
   if (sel && items.includes(sel)) {
@@ -813,6 +819,7 @@ function show(id) { document.querySelectorAll('.scr').forEach(s => s.classList.t
 var kind = 'main', myIdx = -1, label = '';   // var: the frame loop starts before this line runs
 function start(i, keep) { li = i; kind = 'main'; play(LV[i], 'опыт ' + String(i + 1).padStart(2, '0') + ' / ' + LV.length, keep); }
 function play(level, lab, keep) {
+  if (typeof lookOff === 'function') lookOff();
   mode = 'play'; L = level; items = keep || []; sel = null; hint = false; won = !!keep && O.evaluate(L, items).win;
   label = lab; $('#hint').textContent = 'подсказка'; $('#hint').classList.toggle('off', !(L.sol && L.sol.length));
   $('#lvno').textContent = lab; $('#back').textContent = kind === 'test' ? '← редактор' : '← опыты';
@@ -834,8 +841,14 @@ function win() {
   $('#win').classList.add('on'); vib([20, 40, 60]);
 }
 $('#wnext').onclick = () => { $('#win').classList.remove('on'); start(li + 1); };
+// after a win: hide the card and look at the solved field; a button brings the card back
+let looking = false;
+const lookOff = () => { looking = false; $('#wback').classList.remove('on'); $('#game').classList.remove('looking'); };
+$('#wlook').onclick = () => { looking = true; $('#win').classList.remove('on'); $('#wback').classList.add('on'); $('#game').classList.add('looking'); sel = null; };
+$('#wback').onclick = () => { lookOff(); $('#win').classList.add('on'); };
 $('#back').onclick = () => kind === 'test' ? openEditor() : menu();
 function menu() {
+  if (typeof lookOff === 'function') lookOff();
   show('menu'); L = null; snap();
   const gr = $('#grid'); gr.innerHTML = '';
   const kinds = l => [...new Set(l.targets.map(t => t.c))];
